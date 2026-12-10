@@ -137,6 +137,35 @@ services:
       - "traefik.http.services.homepage.loadbalancer.server.port=3000"
     networks:
       - proxy
+  dockhand:
+    image: fnsys/dockhand:v1.0.61
+    container_name: dockhand
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "{{ dockhand_data_directory }}:/app/data"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.dockhand.entrypoints=http"
+      - "traefik.http.routers.dockhand.rule=Host(`{{ dockhand_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.dockhand.middlewares=dockhand-https-redirect"
+      - "traefik.http.middlewares.dockhand-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.dockhand-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.dockhand-secure.entrypoints=https"
+      - "traefik.http.routers.dockhand-secure.rule=Host(`{{ dockhand_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.dockhand-secure.tls=true"
+      - "traefik.http.routers.dockhand-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.dockhand-secure.service=dockhand"
+
+      # Backend
+      - "traefik.http.services.dockhand.loadbalancer.server.port=3000"
+    networks:
+      - proxy
 
 networks:
   proxy:

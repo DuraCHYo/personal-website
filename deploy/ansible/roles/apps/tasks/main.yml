@@ -9,6 +9,7 @@
     - "{{ pihole_configuration_folder }}"
     - "{{ homepage_configuration_folder }}"
     - "{{ letsencrypt_acme_path }}"
+    - "{{ dockhand_data_directory }}"
 
 - name: Ensure the ACME storage file exists with the right permissions
   ansible.builtin.file:
