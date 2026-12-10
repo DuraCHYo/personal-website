@@ -98,7 +98,7 @@ services:
       - "traefik.http.routers.website-secure.service=website"
 
       # Backend
-      - "traefik.http.services.homepage.loadbalancer.server.port=8080"
+      - "traefik.http.services.website.loadbalancer.server.port=8080"
   homepage:
     image: ghcr.io/gethomepage/homepage:v2.9.1
     container_name: homepage

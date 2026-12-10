@@ -1,7 +1,5 @@
-FROM golang:1.27-alpine
-
-COPY . /app
-WORKDIR /app
-
-RUN go build -o app
-ENTRYPOINT ["./app"]
+FROM scratch
+ARG TARGETPLATFORM
+COPY ${TARGETPLATFORM}/personal-website /app
+USER 65532:65532
+ENTRYPOINT ["/app"]
