@@ -1,0 +1,7 @@
+# .dockerignore
+deploy/
+.openidea/
+.env
+.goreleaser.yaml
+Dockerfile
+.gitignore

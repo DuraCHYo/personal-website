@@ -1,0 +1,13 @@
+---
+- name: Ensure the Docker configuration directory exists
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+
+- name: Configure the Docker daemon log rotation
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    validate: dockerd --validate --config-file %s
+  notify: Restart Docker

@@ -1,0 +1,141 @@
+services:
+  traefik:
+    image: traefik:v3.8
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      #- "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedByDefault=false"
+      - "--entrypoints.http.address=:80"
+      - "--entrypoints.https.address=:443"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge=true"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=http"
+      - "--certificatesresolvers.myresolver.acme.email={{ letsencrypt_email_address }}"
+      - "--certificatesresolvers.myresolver.acme.storage={{ letsencrypt_acme_path }}/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "{{ letsencrypt_acme_path }}:{{ letsencrypt_acme_path }}"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    networks:
+      - proxy
+
+  pihole:
+    image: pihole/pihole:2026.11.0
+    container_name: pihole
+    restart: unless-stopped
+    ports:
+      # DNS Ports
+      - "53:53/tcp"
+      - "53:53/udp"
+    environment:
+      TZ: Europe/Moscow
+      FTLCONF_database_maxDBdays: "2"
+      FTLCONF_webserver_api_password: "{{ pihole_webserver_api_password }}"
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_webserver_api_trustedProxies: "172.18.0.0/16"
+    volumes:
+      - "{{ pihole_configuration_folder }}:/etc/pihole"
+    cap_add:
+      - NET_ADMIN
+      - SYS_TIME
+      - SYS_NICE
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.pihole.entrypoints=http"
+      - "traefik.http.routers.pihole.rule=Host(`{{ pihole_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.pihole.middlewares=pihole-https-redirect"
+      - "traefik.http.middlewares.pihole-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.pihole-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.pihole-secure.entrypoints=https"
+      - "traefik.http.routers.pihole-secure.rule=Host(`{{ pihole_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.pihole-secure.tls=true"
+      - "traefik.http.routers.pihole-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.pihole-secure.service=pihole"
+
+      # Backend
+      - "traefik.http.services.pihole.loadbalancer.server.port=80"
+      
+      # Отдельный роутер для корня
+      - "traefik.http.routers.pihole-root.rule=Host(`{{ pihole_subdomain_name }}.{{ server_root_domain }}`) && Path(`/`)"
+      - "traefik.http.routers.pihole-root.entrypoints=https"
+      - "traefik.http.routers.pihole-root.tls=true"
+      - "traefik.http.routers.pihole-root.tls.certresolver=myresolver"
+      - "traefik.http.routers.pihole-root.service=pihole"
+      - "traefik.http.routers.pihole-root.middlewares=pihole-root-rewrite"
+
+      # Middleware для перезаписи пути
+      - "traefik.http.middlewares.pihole-root-rewrite.replacePath.path=/admin/"
+    networks:
+      - proxy
+  website:
+    image: ghcr.io/durachyo/personal-website:latest
+    container_name: website
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.website.entrypoints=http"
+      - "traefik.http.routers.website.rule=Host(`{{ server_root_domain }}`)"
+      - "traefik.http.routers.website.middlewares=website-https-redirect"
+      - "traefik.http.middlewares.website-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.website-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.website-secure.entrypoints=https"
+      - "traefik.http.routers.website-secure.rule=Host(`{{ server_root_domain }}`)"
+      - "traefik.http.routers.website-secure.tls=true"
+      - "traefik.http.routers.website-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.website-secure.service=website"
+
+      # Backend
+      - "traefik.http.services.homepage.loadbalancer.server.port=8080"
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.9.1
+    container_name: homepage
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Moscow
+      HOMEPAGE_ALLOWED_HOSTS: "home.{{ server_root_domain }}"
+      HOMEPAGE_AUTH_ENABLED: "true"
+      HOMEPAGE_AUTH_PASSWORD: "{{ homepage_auth_password }}"
+      HOMEPAGE_AUTH_SECRET: "{{ homepage_auth_secret }}"
+      HOMEPAGE_EXTERNAL_URL: "https://{{ homepage_subdomain_name }}.{{ server_root_domain }}"
+    volumes:
+      - "{{ homepage_configuration_folder }}:/app/config"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.homepage.entrypoints=http"
+      - "traefik.http.routers.homepage.rule=Host(`{{ homepage_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.homepage.middlewares=homepage-https-redirect"
+      - "traefik.http.middlewares.homepage-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.homepage-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.homepage-secure.entrypoints=https"
+      - "traefik.http.routers.homepage-secure.rule=Host(`{{ homepage_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.homepage-secure.tls=true"
+      - "traefik.http.routers.homepage-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.homepage-secure.service=homepage"
+
+      # Backend
+      - "traefik.http.services.homepage.loadbalancer.server.port=3000"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

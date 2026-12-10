@@ -1,0 +1,11 @@
+[Interface]
+Address = {{ wg_server_address }}
+ListenPort = {{ wg_listen_port }}
+PrivateKey = {{ wg_private_key }}
+
+PostUp = ip6tables -A FORWARD -i wg0 -j ACCEPT
+PostDown = ip6tables -D FORWARD -i wg0 -j ACCEPT
+
+[Peer]
+PublicKey = {{ wg_keenetic_public_key }}
+AllowedIPs = {{ wg_home_subnet }}

@@ -1,0 +1,10 @@
+[Interface]
+PrivateKey = {{ keenetic_private_key }}
+Address = {{ keenetic_client_address }}, 172.16.0.66/32
+DNS = {{ keenetic_client_dns_pihole_address }}
+
+[Peer]
+PublicKey = {{ wg_server_public_key }}
+AllowedIPs = 2000::/3
+Endpoint = {{ ansible_facts['default_ipv4']['address'] }}:{{ wg_listen_port }}
+PersistentKeepalive = 25

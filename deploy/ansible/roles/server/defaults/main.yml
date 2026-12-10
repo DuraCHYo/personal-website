@@ -1,0 +1,18 @@
+server_install_ipv6_broadcast_vpn: false
+server_cron_prune_docker_images: true
+server_disable_systemd_resolver: true
+
+docker_log_driver: "json-file"
+docker_log_max_size: "10m"
+docker_log_max_file: "3"
+
+wg_server_address: "2a0b:4140:6099:1::1/64"
+
+wg_listen_port: 51820
+wg_home_subnet: "2a0b:4140:6099:1::/64"
+
+keenetic_client_address: "2a0b:4140:6099:1::2/64"
+keenetic_client_dns_pihole_address: "2a0b:4140:6099:1::1"
+
+wireguard_path: "/etc/wireguard"
+keenetic_wg_local_config_path: "{{ playbook_dir }}/keenetic-wg0.conf"

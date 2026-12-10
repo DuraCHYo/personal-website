@@ -1,0 +1,55 @@
+---
+- name: Harden SSH
+  ansible.builtin.include_tasks: disable-ssh-auth-password.yml
+
+- name: Enable IPv6 forwarding
+  ansible.posix.sysctl:
+    name: net.ipv6.conf.all.forwarding
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-ipv6-forwarding.conf
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Install dnf plugins core
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+
+- name: Add the Docker CE repository
+  ansible.builtin.command:
+    cmd: dnf config-manager addrepo --from-repofile https://download.docker.com/linux/fedora/docker-ce.repo
+    creates: /etc/yum.repos.d/docker-ce.repo
+
+- name: Install Docker
+  ansible.builtin.dnf:
+    name:
+      - docker-ce
+      - containerd.io
+      - docker-ce-cli
+      - docker-compose-plugin
+    state: latest
+
+- name: Enable and start Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Configure the Docker daemon
+  ansible.builtin.include_tasks: configure-docker.yml
+
+- name: Install Fail2Ban
+  ansible.builtin.include_tasks: install-fail2ban.yml
+
+- name: Prune old Docker images
+  ansible.builtin.include_tasks: prune-old-docker-images.yml
+  when: server_cron_prune_docker_images | default(true) | bool
+
+- name: Stop the systemd resolver
+  ansible.builtin.include_tasks: stop-systemd-resolver.yml
+  when: server_disable_systemd_resolver | default(false) | bool
+
+- name: Configure the IPv6 WireGuard tunnel
+  ansible.builtin.include_tasks: ipv6-broadcast-vpn.yml
+  when: server_install_ipv6_broadcast_vpn | default(true) | bool

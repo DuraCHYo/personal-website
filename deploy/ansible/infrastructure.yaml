@@ -1,0 +1,6 @@
+---
+- name: Configure the server infrastructure
+  hosts: server
+  become: true
+  roles:
+    - server

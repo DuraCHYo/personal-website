@@ -1,0 +1,17 @@
+---
+- name: Ensure cron is installed
+  ansible.builtin.dnf:
+    name: cronie
+    state: present
+
+- name: Ensure cron is running
+  ansible.builtin.systemd_service:
+    name: crond
+    enabled: true
+    state: started
+
+- name: Prune old Docker images weekly
+  ansible.builtin.cron:
+    name: "Prune Docker images"
+    special_time: weekly
+    job: "docker image prune -af --filter 'until=168h'"

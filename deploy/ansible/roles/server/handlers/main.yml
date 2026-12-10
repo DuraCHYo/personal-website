@@ -1,0 +1,21 @@
+---
+- name: Restart Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
+    enabled: true
+
+- name: Restart WireGuard
+  ansible.builtin.systemd_service:
+    name: wg-quick@wg0
+    state: restarted
+    enabled: true
+
+- name: Restart SSH
+  ansible.builtin.systemd_service:
+    name: sshd
+    state: restarted
+- name: Restart Fail2Ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: restarted

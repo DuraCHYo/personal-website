@@ -1,0 +1,38 @@
+---
+- name: Ensure the stack directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ docker_compose_project_dir }}"
+    - "{{ pihole_configuration_folder }}"
+    - "{{ homepage_configuration_folder }}"
+    - "{{ letsencrypt_acme_path }}"
+
+- name: Ensure the ACME storage file exists with the right permissions
+  ansible.builtin.file:
+    path: "{{ letsencrypt_acme_path }}/acme.json"
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    mode: "0600"
+
+- name: Check whether the proxy network exists
+  ansible.builtin.command:
+    cmd: docker network inspect proxy
+  register: proxy_network
+  changed_when: false
+  failed_when: false
+
+- name: Create the proxy network
+  ansible.builtin.command:
+    cmd: docker network create proxy
+  when: proxy_network.rc != 0
+
+- name: Deploy the docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ docker_compose_project_dir }}/docker-compose.yml"
+  changed_when: true
+  notify: Recreate container stack

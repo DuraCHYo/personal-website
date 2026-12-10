@@ -1,0 +1,6 @@
+---
+- name: Stop and disable systemd-resolved
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: stopped
+    enabled: false

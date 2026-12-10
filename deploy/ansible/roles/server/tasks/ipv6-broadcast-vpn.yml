@@ -1,0 +1,128 @@
+---
+- name: Install wireguard-tools
+  ansible.builtin.dnf:
+    name: wireguard-tools
+    state: present
+
+# --- Server keypair ---
+- name: Check for the server private key
+  ansible.builtin.stat:
+    path: "{{ wireguard_path }}/privatekey"
+  register: wg_server_private_key_file
+
+- name: Generate the server private key
+  ansible.builtin.command:
+    cmd: wg genkey
+  register: wg_server_private_key_gen
+  when: not wg_server_private_key_file.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Store the server private key
+  ansible.builtin.copy:
+    content: "{{ wg_server_private_key_gen.stdout }}"
+    dest: "{{ wireguard_path }}/privatekey"
+    mode: "0600"
+  when: not wg_server_private_key_file.stat.exists
+  no_log: true
+
+- name: Read the server private key
+  ansible.builtin.slurp:
+    src: "{{ wireguard_path }}/privatekey"
+  register: wg_server_private_key_slurp
+  no_log: true
+
+- name: Derive the server public key
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ wg_server_private_key_slurp.content | b64decode }}"
+  register: wg_server_public_key_cmd
+  changed_when: false
+  no_log: true
+
+- name: Register the server public key
+  ansible.builtin.set_fact:
+    wg_server_public_key: "{{ wg_server_public_key_cmd.stdout | trim }}"
+  no_log: true
+
+# --- Keenetic (client) keypair ---
+- name: Check for the stored Keenetic private key
+  ansible.builtin.stat:
+    path: "{{ wireguard_path }}/keenetic-privatekey"
+  register: wg_keenetic_private_key_file
+  when: keenetic_wg_private_key is not defined
+
+- name: Generate the Keenetic private key
+  ansible.builtin.command:
+    cmd: wg genkey
+  register: wg_keenetic_private_key_gen
+  when:
+    - keenetic_wg_private_key is not defined
+    - not wg_keenetic_private_key_file.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Store the Keenetic private key
+  ansible.builtin.copy:
+    content: "{{ wg_keenetic_private_key_gen.stdout }}"
+    dest: "{{ wireguard_path }}/keenetic-privatekey"
+    mode: "0600"
+  when:
+    - keenetic_wg_private_key is not defined
+    - not wg_keenetic_private_key_file.stat.exists
+  no_log: true
+
+- name: Read the stored Keenetic private key
+  ansible.builtin.slurp:
+    src: "{{ wireguard_path }}/keenetic-privatekey"
+  register: wg_keenetic_private_key_stored
+  when: keenetic_wg_private_key is not defined
+  no_log: true
+
+- name: Resolve the effective Keenetic private key
+  ansible.builtin.set_fact:
+    keenetic_private_key: >-
+      {{
+        keenetic_wg_private_key
+        if keenetic_wg_private_key is defined
+        else (wg_keenetic_private_key_stored.content | b64decode | trim)
+      }}
+  no_log: true
+
+- name: Derive the Keenetic public key
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ keenetic_private_key }}"
+  register: wg_keenetic_public_key_cmd
+  changed_when: false
+  no_log: true
+
+- name: Register the Keenetic public key
+  ansible.builtin.set_fact:
+    keenetic_public_key: "{{ wg_keenetic_public_key_cmd.stdout | trim }}"
+  no_log: true
+
+# --- Configuration ---
+- name: Deploy the WireGuard server configuration
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: "{{ wireguard_path }}/wg0.conf"
+    mode: "0600"
+  vars:
+    wg_private_key: "{{ wg_server_private_key_slurp.content | b64decode | trim }}"
+    wg_keenetic_public_key: "{{ keenetic_public_key }}"
+  notify: Restart WireGuard
+  no_log: true
+
+- name: Render the Keenetic configuration on the controller
+  ansible.builtin.copy:
+    content: "{{ lookup('template', 'keenetic-wg0.conf.j2') }}"
+    dest: "{{ keenetic_wg_local_config_path }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Show the WireGuard server public key
+  ansible.builtin.debug:
+    msg: "WireGuard public key (VPS): {{ wg_server_public_key }}"
