@@ -82,6 +82,7 @@ services:
   website:
     image: ghcr.io/durachyo/personal-website:latest
     container_name: website
+    pull_policy: always
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
