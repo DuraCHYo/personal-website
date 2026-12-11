@@ -41,7 +41,7 @@ func index(w http.ResponseWriter, r *http.Request) {
 			"Git",
 		},
 		Personal: config.PersonalInfo{
-			University:   "РТУ МИРЭА – Российский Технический университет",
+			University:   "РТУ МИРЭА – Российский технологический университет",
 			GraduateYear: 2023,
 			Location:     "Москва, Россия",
 		},

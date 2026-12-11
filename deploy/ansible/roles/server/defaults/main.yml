@@ -2,9 +2,7 @@ server_install_ipv6_broadcast_vpn: false
 server_cron_prune_docker_images: true
 server_disable_systemd_resolver: true
 
-docker_log_driver: "json-file"
-docker_log_max_size: "10m"
-docker_log_max_file: "3"
+docker_log_driver: "journald"
 
 wg_server_address: "2a0b:4140:6099:1::1/64"
 

@@ -8,6 +8,9 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedByDefault=false"
       - "--entrypoints.http.address=:80"
+      - "--metrics.prometheus=true"
+      - "--entrypoints.metrics.address=:8082"
+      - "--metrics.prometheus.entryPoint=metrics"
       - "--entrypoints.https.address=:443"
       - "--certificatesresolvers.myresolver.acme.httpchallenge=true"
       - "--certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=http"
@@ -16,6 +19,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "127.0.0.1:8082:8082"
     volumes:
       - "{{ letsencrypt_acme_path }}:{{ letsencrypt_acme_path }}"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
@@ -166,6 +170,38 @@ services:
       - "traefik.http.services.dockhand.loadbalancer.server.port=3000"
     networks:
       - proxy
+  netdata:
+    image: netdata/netdata:stable
+    container_name: netdata
+    pid: host
+    network_mode: host
+    restart: unless-stopped
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - "{{ netdata_config_directory }}:/etc/netdata"
+      - "{{ netdata_lib_directory }}:/var/lib/netdata"
+      - "{{ netdata_cache_directory }}:/var/cache/netdata"
+      - /:/host/root:ro,rslave
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /run/log:/host/run/log:ro
+      - /var/run:/host/var/run:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /run/dbus:/run/dbus:ro
+    environment:
+      - NETDATA_CLAIM_TOKEN={{ netdata_claim_token }}
+      - NETDATA_EXTRA_DEB_PACKAGES=fail2ban
+      - NETDATA_CLAIM_URL=https://app.netdata.cloud
+      - NETDATA_CLAIM_ROOMS={{ netdata_claim_rooms }}
+
 
 networks:
   proxy:
