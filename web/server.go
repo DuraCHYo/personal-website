@@ -40,10 +40,10 @@ func index(w http.ResponseWriter, r *http.Request) {
 			"REST API",
 			"Git",
 		},
-		Personal: config.PersonalInfo{
-			University:   "РТУ МИРЭА – Российский технологический университет",
+		Personal     : config.PersonalInfo{
+			University  : "РТУ МИРЭА – Российский технологический университет",
 			GraduateYear: 2023,
-			Location:     "Москва, Россия",
+			Location    : "Москва, Россия",
 		},
 	}
 	if err := tmpl.Execute(w, data); err != nil {
