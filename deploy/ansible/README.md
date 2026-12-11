@@ -11,3 +11,41 @@ ansible-playbook apps.yaml -i inventory.yaml -u root -v --vault-password-file=..
 ```
 ansible-playbook infrastructure.yaml -i inventory.yaml -u root -v --vault-password-file=../../.vault_pass
 ```
+
+## Homepage
+
+Homepage config is deployed from `roles/apps/templates/homepage/` to `/etc/homepage`:
+
+- `settings.yaml` — layout, theme, language
+- `services.yaml` — service groups and widgets
+- `widgets.yaml` — information widgets (logo, resources, clock, weather, search)
+- `bookmarks.yaml` — bookmark groups
+- `docker.yaml` — local Docker socket integration
+- `custom.css` — custom styles
+
+The Pi-hole and Dockhand widgets read credentials from Homepage environment
+variables (`HOMEPAGE_VAR_PIHOLE_PASSWORD`, `HOMEPAGE_VAR_DOCKHAND_API_KEY`),
+which are rendered from the vaulted `pihole_webserver_api_password` and
+`dockhand_api_key` variables. If the Dockhand token is revoked, create a new
+one in Dockhand (Settings → API tokens) and update `dockhand_api_key`.
+
+Subdomains exposed through Traefik:
+
+- `home.<root-domain>` — Homepage (built-in password auth)
+- `traefik.<root-domain>` — Traefik dashboard (HTTP basic auth)
+
+Netdata is not exposed publicly. Its card in Homepage links to Netdata Cloud
+and shows a local widget with active warning/critical alarms. The widget is
+served by the Homepage container through the Docker host gateway.
+
+Make sure a DNS record exists for the new `traefik` subdomain
+(or a wildcard record for the root domain).
+
+To change the Traefik dashboard basic auth credentials, generate a new password
+hash and update the vaulted `traefik_dashboard_auth_users` variable:
+
+```
+HASH=$(htpasswd -nbB -C 12 admin 'new-password')
+ansible-vault encrypt_string --vault-password-file=../../.vault_pass \
+  --name 'traefik_dashboard_auth_users' "$HASH"
+```

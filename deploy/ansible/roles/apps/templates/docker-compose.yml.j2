@@ -4,7 +4,11 @@ services:
     container_name: traefik
     restart: unless-stopped
     command:
-      #- "--api.insecure=true"
+      # API is available only inside the proxy network (port 8080 is not published
+      # to the host) so the Homepage Traefik widget can reach it.
+      - "--api=true"
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedByDefault=false"
       - "--entrypoints.http.address=:80"
@@ -20,9 +24,30 @@ services:
       - "80:80"
       - "443:443"
       - "127.0.0.1:8082:8082"
+    expose:
+      - "8080"
     volumes:
       - "{{ letsencrypt_acme_path }}:{{ letsencrypt_acme_path }}"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # Dashboard: HTTP -> HTTPS
+      - "traefik.http.routers.traefik.entrypoints=http"
+      - "traefik.http.routers.traefik.rule=Host(`{{ traefik_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.traefik.middlewares=traefik-https-redirect"
+      - "traefik.http.middlewares.traefik-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.traefik-https-redirect.redirectscheme.permanent=true"
+
+      # Dashboard: HTTPS + basic auth
+      - "traefik.http.routers.traefik-secure.entrypoints=https"
+      - "traefik.http.routers.traefik-secure.rule=Host(`{{ traefik_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.traefik-secure.tls=true"
+      - "traefik.http.routers.traefik-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.traefik-secure.service=api@internal"
+      - "traefik.http.routers.traefik-secure.middlewares=admin-auth"
+      - "traefik.http.middlewares.admin-auth.basicauth.users={{ traefik_dashboard_auth_users | trim | replace('$', '$$') }}"
     networks:
       - proxy
 
@@ -117,6 +142,10 @@ services:
       HOMEPAGE_AUTH_PASSWORD: "{{ homepage_auth_password }}"
       HOMEPAGE_AUTH_SECRET: "{{ homepage_auth_secret }}"
       HOMEPAGE_EXTERNAL_URL: "https://{{ homepage_subdomain_name }}.{{ server_root_domain }}"
+      HOMEPAGE_VAR_PIHOLE_PASSWORD: "{{ pihole_webserver_api_password }}"
+      HOMEPAGE_VAR_DOCKHAND_API_KEY: "{{ dockhand_api_key }}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - "{{ homepage_configuration_folder }}:/app/config"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"

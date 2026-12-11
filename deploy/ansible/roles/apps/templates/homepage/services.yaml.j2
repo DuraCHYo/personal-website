@@ -1,0 +1,61 @@
+---
+- Основное:
+    - Сайт:
+        icon: mdi-web
+        href: https://{{ server_root_domain }}
+        description: Личный сайт и портфолио
+        server: local
+        container: website
+        siteMonitor: http://website:8080
+
+    - Homepage:
+        icon: homepage.png
+        href: https://{{ homepage_subdomain_name }}.{{ server_root_domain }}
+        description: Эта панель управления
+        server: local
+        container: homepage
+
+- Инфраструктура:
+    - Pi-hole:
+        icon: pi-hole.png
+        href: https://{{ pihole_subdomain_name }}.{{ server_root_domain }}
+        description: DNS и блокировка рекламы
+        server: local
+        container: pihole
+        widget:
+          type: pihole
+          url: http://pihole
+          version: 6
+          key: "{% raw %}{{HOMEPAGE_VAR_PIHOLE_PASSWORD}}{% endraw %}"
+
+    - Dockhand:
+        icon: dockhand.png
+        href: https://{{ dockhand_subdomain_name }}.{{ server_root_domain }}
+        description: Управление контейнерами
+        server: local
+        container: dockhand
+        widget:
+          type: dockhand
+          url: http://dockhand:3000
+          key: "{% raw %}{{HOMEPAGE_VAR_DOCKHAND_API_KEY}}{% endraw %}"
+
+    - Traefik:
+        icon: traefik.png
+        href: https://{{ traefik_subdomain_name }}.{{ server_root_domain }}
+        description: Reverse proxy и TLS
+        server: local
+        container: traefik
+        widget:
+          type: traefik
+          url: http://traefik:8080
+
+- Мониторинг:
+    - Netdata:
+        icon: netdata.png
+        href: "{{ netdata_cloud_url }}"
+        description: Метрики и алерты в Netdata Cloud
+        server: local
+        container: netdata
+        widget:
+          type: netdata
+          url: http://host.docker.internal:19999

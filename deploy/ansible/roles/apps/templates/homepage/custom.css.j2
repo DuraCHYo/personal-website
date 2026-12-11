@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Custom Homepage theme
+   Accent: cyan/indigo, glass cards, gradient headings, subtle motion.
+   ========================================================================== */
+
+:root {
+  --accent: 56, 189, 248; /* sky-400 */
+  --accent-2: 129, 140, 248; /* indigo-400 */
+  --accent-3: 34, 211, 238; /* cyan-400 */
+  --card-radius: 0.85rem;
+}
+
+/* Ambient glow behind the whole dashboard */
+#page_wrapper {
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 560px at 8% -8%, rgba(var(--accent), 0.16), transparent 62%),
+    radial-gradient(900px 520px at 92% 2%, rgba(var(--accent-2), 0.14), transparent 58%),
+    radial-gradient(760px 420px at 50% 112%, rgba(var(--accent-3), 0.1), transparent 62%);
+}
+
+/* Header / information widgets */
+#information-widgets {
+  backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Group headings */
+.service-group-name,
+.bookmark-group-name {
+  background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--accent-2)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  letter-spacing: 0.01em;
+}
+
+.service-group-icon,
+.bookmark-group-icon {
+  filter: drop-shadow(0 0 9px rgba(var(--accent), 0.35));
+}
+
+/* Service cards */
+.service-card {
+  border-radius: var(--card-radius) !important;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.service-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--accent), 0.55),
+    transparent 42%,
+    rgba(var(--accent-2), 0.45)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.service-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 20px 42px -22px rgba(var(--accent), 0.55);
+}
+
+.service-card:hover::before {
+  opacity: 1;
+}
+
+/* Icons */
+.service-icon img,
+.service-icon svg,
+.bookmark-icon img,
+.bookmark-icon svg {
+  border-radius: 0.55rem;
+  transition:
+    transform 0.18s ease,
+    filter 0.18s ease;
+}
+
+.service-card:hover .service-icon img,
+.service-card:hover .service-icon svg {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(var(--accent), 0.45));
+}
+
+/* Make the service name a little crisper on hover */
+.service-card:hover .service-name {
+  text-shadow: 0 0 18px rgba(var(--accent), 0.25);
+}
+
+/* Bookmark cards get the same lift, but quieter */
+.bookmark > a {
+  border-radius: 0.7rem !important;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.bookmark > a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -20px rgba(var(--accent-2), 0.6);
+}
+
+/* Group entrance animation */
+.services-group,
+.bookmark-group {
+  animation: hp-fade-up 0.4s ease both;
+}
+
+@keyframes hp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Slim, themed scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent), 0.25);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--accent), 0.45);
+  background-clip: content-box;
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  .service-card,
+  .bookmark > a,
+  .service-icon img,
+  .service-icon svg,
+  .services-group,
+  .bookmark-group {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Smaller screens: tone down the heavy shadows */
+@media (max-width: 640px) {
+  .service-card:hover,
+  .bookmark > a:hover {
+    box-shadow: none;
+  }
+}
