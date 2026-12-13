@@ -1,11 +1,37 @@
 # Ansible Role for deploying applications on VPS
+
+## Stacks
+
+Two independent Docker Compose stacks are deployed to separate directories:
+
+| Directory | Ansible role | Services |
+|-----------|--------------|----------|
+| `/opt/infrastructure` | `roles/infrastructure` | traefik, pihole, homepage, dockhand, netdata |
+| `/opt/personal-website` | `roles/website` | website |
+
+Both stacks attach containers to the shared external `proxy` Docker network, so
+Traefik from the infrastructure stack routes traffic to the website container.
+
+### Migration from the single combined stack
+
+The previous setup deployed all services (including the website) from one file in
+`/opt/personal-website`. Because containers have fixed `container_name`s, the old
+stack must be stopped once before the first deploy of the split stacks:
+
+```
+ssh root@depishev.dpdns.org 'cd /opt/personal-website && docker compose down --remove-orphans'
+```
+
+After that, run `infrastructure.yaml` (creates `/opt/infrastructure`) and then
+`website.yaml`. All state lives in host bind mounts, so no data is lost.
+
 ## Run create all
 ```
 ansible-playbook playbook.yaml -i inventory.yaml -u root -v --vault-password-file=../../.vault_pass
 ```
-## Run deploy app
+## Run deploy website
 ```
-ansible-playbook apps.yaml -i inventory.yaml -u root -v --vault-password-file=../../.vault_pass
+ansible-playbook website.yaml -i inventory.yaml -u root -v --vault-password-file=../../.vault_pass
 ```
 ## Run deploy infra
 ```

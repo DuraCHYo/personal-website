@@ -1,7 +1,7 @@
 ---
-- name: Deploy the application
+- name: Deploy the website
   hosts: server
   become: true
   roles:
-    - role: apps
+    - role: website
       when: app_deploy_docker_compose | default(true) | bool

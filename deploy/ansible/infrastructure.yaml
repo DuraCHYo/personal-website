@@ -3,4 +3,6 @@
   hosts: server
   become: true
   roles:
-    - server
+    - role: server
+    - role: infrastructure
+      when: app_deploy_docker_compose | default(true) | bool

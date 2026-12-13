@@ -1,9 +1,5 @@
 ---
-app_deploy_docker_compose: true
-
-server_root_domain: "depishev.dpdns.org"
-
-docker_compose_project_dir: "/opt/personal-website"
+infrastructure_compose_project_dir: "/opt/infrastructure"
 
 letsencrypt_email_address: "ds2b9xzsj2ct@mail.dpdns.org"
 letsencrypt_acme_path: "/etc/letsencrypt"

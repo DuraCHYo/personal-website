@@ -1,0 +1,5 @@
+---
+- name: Recreate the website stack
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans
+    chdir: "{{ website_compose_project_dir }}"

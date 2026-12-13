@@ -5,7 +5,7 @@
     state: directory
     mode: "0755"
   loop:
-    - "{{ docker_compose_project_dir }}"
+    - "{{ infrastructure_compose_project_dir }}"
     - "{{ pihole_configuration_folder }}"
     - "{{ homepage_configuration_folder }}"
     - "{{ letsencrypt_acme_path }}"
@@ -31,12 +31,13 @@
     cmd: docker network create proxy
   when: proxy_network.rc != 0
 
-- name: Deploy the docker-compose file
+- name: Deploy the infrastructure docker-compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2
-    dest: "{{ docker_compose_project_dir }}/docker-compose.yml"
+    dest: "{{ infrastructure_compose_project_dir }}/docker-compose.yml"
+    mode: "0644"
   changed_when: true
-  notify: Recreate container stack
+  notify: Recreate the infrastructure stack
 
 - name: Deploy the Homepage configuration
   ansible.builtin.template:
@@ -52,4 +53,4 @@
     - bookmarks.yaml
     - docker.yaml
     - custom.css
-  notify: Recreate container stack
+  notify: Recreate the infrastructure stack
