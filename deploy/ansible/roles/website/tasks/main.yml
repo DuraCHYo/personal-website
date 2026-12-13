@@ -12,6 +12,7 @@
     mode: "0755"
   loop:
     - "{{ website_webhook_install_root }}"
+    - "{{ website_webhook_install_root }}/{{ website_webhook_version }}"
     - "{{ website_webhook_config_dir }}"
     - "{{ website_webhook_scripts_dir }}"
 
