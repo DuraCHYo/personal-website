@@ -1,0 +1,5 @@
+---
+- name: Recreate the website container
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans website
+    chdir: "{{ docker_website_dir }}"

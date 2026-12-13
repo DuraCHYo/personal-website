@@ -1,0 +1,21 @@
+#!/bin/sh
+# for "redeploy-webhook" hook.
+set -eu
+
+app_dir="{{ docker_website_dir }}"
+lock_file="/tmp/redeploy.lock"
+
+cd "$app_dir"
+
+exec 9>"$lock_file"
+if command -v flock >/dev/null 2>&1; then
+  flock -n 9 || { echo "redeploy: another redeploy is already running, skipping"; exit 0; }
+fi
+
+echo "redeploy: pulling the website image"
+docker compose pull website
+
+echo "redeploy: recreating the website container"
+docker compose up -d --no-deps --remove-orphans website
+
+echo "redeploy: done"

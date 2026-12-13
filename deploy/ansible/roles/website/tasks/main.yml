@@ -1,0 +1,25 @@
+---
+- name: Ensure the website stack directory exists
+  ansible.builtin.file:
+    path: "{{ docker_website_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Check whether the proxy network exists
+  ansible.builtin.command:
+    cmd: docker network inspect proxy
+  register: website_proxy_network
+  changed_when: false
+  failed_when: false
+
+- name: Create the proxy network
+  ansible.builtin.command:
+    cmd: docker network create proxy
+  when: website_proxy_network.rc != 0
+
+- name: Deploy the docker-compose file of the website stack
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ docker_website_dir }}/docker-compose.yml"
+    mode: "0644"
+  notify: Recreate the website container

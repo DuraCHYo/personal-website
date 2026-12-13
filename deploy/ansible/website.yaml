@@ -1,0 +1,7 @@
+---
+- name: Deploy the website
+  hosts: server
+  become: true
+  roles:
+    - role: website
+      when: website_deploy_docker_compose | default(true) | bool

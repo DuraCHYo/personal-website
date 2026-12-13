@@ -1,0 +1,7 @@
+---
+- name: Deploy the services (proxy, DNS, dashboards, webhook)
+  hosts: server
+  become: true
+  roles:
+    - role: services
+      when: services_deploy_docker_compose | default(true) | bool

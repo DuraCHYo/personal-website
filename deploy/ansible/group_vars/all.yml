@@ -1,0 +1,14 @@
+---
+server_root_domain: "depishev.dpdns.org"
+
+# Root directory that holds every docker compose stack on the server.
+# Each stack lives in its own directory so that compose treats them as
+# independent projects (`services` and `website`).
+docker_stack_root: "/opt/personal-website"
+docker_services_dir: "{{ docker_stack_root }}/services"
+docker_website_dir: "{{ docker_stack_root }}/website"
+
+# Compose file of the old single-stack layout, where infrastructure and the
+# website shared one compose project. It is stopped and removed on the next run.
+docker_services_legacy_compose_file: "{{ docker_stack_root }}/docker-compose.yml"
+docker_services_legacy_project: "personal-website"

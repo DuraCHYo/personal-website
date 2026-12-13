@@ -1,0 +1,6 @@
+---
+website_deploy_docker_compose: true
+
+website_image: "ghcr.io/durachyo/personal-website:latest"
+website_container_name: "website"
+website_port: 8080

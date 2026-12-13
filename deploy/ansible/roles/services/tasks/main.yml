@@ -1,0 +1,109 @@
+---
+- name: Ensure the services stack directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ docker_stack_root }}"
+    - "{{ docker_services_dir }}"
+    - "{{ docker_services_dir }}/scripts"
+    - "{{ pihole_configuration_folder }}"
+    - "{{ homepage_configuration_folder }}"
+    - "{{ letsencrypt_acme_path }}"
+    - "{{ dockhand_data_directory }}"
+
+- name: Check for the legacy single-stack compose file
+  ansible.builtin.stat:
+    path: "{{ docker_services_legacy_compose_file }}"
+  register: services_legacy_compose_file
+  when: services_remove_legacy_stack | default(true) | bool
+
+- name: Check for containers of the legacy single-stack project
+  ansible.builtin.command:
+    cmd: docker ps --quiet --all --filter label=com.docker.compose.project={{ docker_services_legacy_project }}
+  register: services_legacy_containers
+  changed_when: false
+  when:
+    - services_remove_legacy_stack | default(true) | bool
+    - services_legacy_compose_file.stat.exists
+
+- name: Stop the legacy single-stack project
+  ansible.builtin.command:
+    cmd: >-
+      docker compose
+      --project-name {{ docker_services_legacy_project }}
+      --file {{ docker_services_legacy_compose_file }}
+      down --remove-orphans
+  when:
+    - services_remove_legacy_stack | default(true) | bool
+    - services_legacy_compose_file.stat.exists
+    - services_legacy_containers.stdout | default('') | trim | length > 0
+
+- name: Remove the legacy single-stack compose file
+  ansible.builtin.file:
+    path: "{{ docker_services_legacy_compose_file }}"
+    state: absent
+  when:
+    - services_remove_legacy_stack | default(true) | bool
+    - services_legacy_compose_file.stat.exists
+
+- name: Ensure the ACME storage file exists with the right permissions
+  ansible.builtin.file:
+    path: "{{ letsencrypt_acme_path }}/acme.json"
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    mode: "0600"
+
+- name: Check whether the proxy network exists
+  ansible.builtin.command:
+    cmd: docker network inspect proxy
+  register: proxy_network
+  changed_when: false
+  failed_when: false
+
+- name: Create the proxy network
+  ansible.builtin.command:
+    cmd: docker network create proxy
+  when: proxy_network.rc != 0
+
+- name: Deploy the docker-compose file of the services stack
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ docker_services_dir }}/docker-compose.yml"
+    mode: "0644"
+  notify: Recreate the services stack
+
+- name: Deploy the webhook hook definitions
+  ansible.builtin.template:
+    src: hooks.yaml.j2
+    dest: "{{ docker_services_dir }}/hooks.yaml"
+    mode: "0600"
+  # Bind mounts are resolved when a container starts, so the webhook has to be
+  # recreated to pick up a re-rendered hooks file.
+  notify: Recreate the webhook container
+
+- name: Deploy the redeploy script
+  ansible.builtin.template:
+    src: redeploy.sh.j2
+    dest: "{{ docker_services_dir }}/scripts/redeploy.sh"
+    mode: "0755"
+  # Same as for hooks.yaml: the running container keeps the old inode.
+  notify: Recreate the webhook container
+
+- name: Deploy the Homepage configuration
+  ansible.builtin.template:
+    src: "homepage/{{ item }}.j2"
+    dest: "{{ homepage_configuration_folder }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - settings.yaml
+    - services.yaml
+    - widgets.yaml
+    - bookmarks.yaml
+    - docker.yaml
+    - custom.css
+  notify: Restart the Homepage container

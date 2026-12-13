@@ -1,0 +1,19 @@
+---
+# adnanh/webhook hook definitions.
+# POST https://{{ webhook_subdomain_name }}.{{ server_root_domain }}/hooks/redeploy-webhook
+- id: redeploy-webhook
+  execute-command: "/scripts/redeploy.sh"
+  command-working-directory: "{{ docker_website_dir }}"
+  http-methods:
+    - POST
+  include-command-output-in-response: true
+  include-command-output-in-response-on-error: true
+  success-http-response-code: 200
+  response-message: "Redeploy started"
+  trigger-rule:
+    match:
+      type: payload-hmac-sha256
+      secret: "{{ redeploy_webhook_secret }}"
+      parameter:
+        source: header
+        name: X-Hub-Signature-256

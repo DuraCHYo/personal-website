@@ -104,31 +104,45 @@ services:
       - "traefik.http.middlewares.pihole-root-rewrite.replacePath.path=/admin/"
     networks:
       - proxy
-  website:
-    image: ghcr.io/durachyo/personal-website:latest
-    container_name: website
-    pull_policy: always
+  webhook:
+    image: "{{ webhook_image }}"
+    container_name: webhook
     restart: unless-stopped
+    command:
+      - "-hooks"
+      - "/etc/webhook/hooks.yaml"
+      - "-port"
+      - "9000"
+      - "-verbose"
+      - "-hotreload"
+    volumes:
+      # Root-equivalent access on purpose: the container runs `docker compose`
+      # against the website stack. The hook is HMAC-protected, POST-only and
+      # passes no request data to the command.
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "{{ docker_services_dir }}/hooks.yaml:/etc/webhook/hooks.yaml:ro"
+      - "{{ docker_services_dir }}/scripts:/scripts:ro"
+      - "{{ docker_website_dir }}:{{ docker_website_dir }}"
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
 
       # HTTP -> HTTPS
-      - "traefik.http.routers.website.entrypoints=http"
-      - "traefik.http.routers.website.rule=Host(`{{ server_root_domain }}`)"
-      - "traefik.http.routers.website.middlewares=website-https-redirect"
-      - "traefik.http.middlewares.website-https-redirect.redirectscheme.scheme=https"
-      - "traefik.http.middlewares.website-https-redirect.redirectscheme.permanent=true"
+      - "traefik.http.routers.webhook.entrypoints=http"
+      - "traefik.http.routers.webhook.rule=Host(`{{ webhook_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.webhook.middlewares=webhook-https-redirect"
+      - "traefik.http.middlewares.webhook-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.webhook-https-redirect.redirectscheme.permanent=true"
 
       # HTTPS
-      - "traefik.http.routers.website-secure.entrypoints=https"
-      - "traefik.http.routers.website-secure.rule=Host(`{{ server_root_domain }}`)"
-      - "traefik.http.routers.website-secure.tls=true"
-      - "traefik.http.routers.website-secure.tls.certresolver=myresolver"
-      - "traefik.http.routers.website-secure.service=website"
+      - "traefik.http.routers.webhook-secure.entrypoints=https"
+      - "traefik.http.routers.webhook-secure.rule=Host(`{{ webhook_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.webhook-secure.tls=true"
+      - "traefik.http.routers.webhook-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.webhook-secure.service=webhook"
 
       # Backend
-      - "traefik.http.services.website.loadbalancer.server.port=8080"
+      - "traefik.http.services.webhook.loadbalancer.server.port=9000"
     networks:
       - proxy
   homepage:

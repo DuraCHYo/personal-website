@@ -1,0 +1,15 @@
+---
+- name: Recreate the services stack
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans
+    chdir: "{{ docker_services_dir }}"
+
+- name: Recreate the webhook container
+  ansible.builtin.command:
+    cmd: docker compose up -d --no-deps --force-recreate webhook
+    chdir: "{{ docker_services_dir }}"
+
+- name: Restart the Homepage container
+  ansible.builtin.command:
+    cmd: docker compose restart homepage
+    chdir: "{{ docker_services_dir }}"
