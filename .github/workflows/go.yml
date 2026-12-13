@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          payload='{"event":"release"}'
+          payload='{}'
           signature=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')
 
           curl -fsS -X POST \

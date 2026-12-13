@@ -1,0 +1,10 @@
+### Trigger the redeploy webhook
+# If you change the body, regenerate SIG with:
+#   printf '%s' '{}' | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}'
+
+POST {{WEBHOOK_URL}}
+Content-Type: application/json
+X-Hub-Signature-256: sha256={{SIG}}
+
+{}
+###

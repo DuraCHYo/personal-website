@@ -61,3 +61,6 @@ dist/
 
 #Ansible
 .vault_pass
+
+# OpenIDEA HTTP Client private env
+http-client.private.env.json
