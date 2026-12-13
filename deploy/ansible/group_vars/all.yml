@@ -1,0 +1,5 @@
+---
+server_root_domain: "depishev.dpdns.org"
+
+# Set to false to skip deploying the Docker stacks (container configuration only).
+app_deploy_docker_compose: true

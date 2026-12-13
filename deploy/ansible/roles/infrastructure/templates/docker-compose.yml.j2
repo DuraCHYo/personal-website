@@ -104,33 +104,6 @@ services:
       - "traefik.http.middlewares.pihole-root-rewrite.replacePath.path=/admin/"
     networks:
       - proxy
-  website:
-    image: ghcr.io/durachyo/personal-website:latest
-    container_name: website
-    pull_policy: always
-    restart: unless-stopped
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=proxy"
-
-      # HTTP -> HTTPS
-      - "traefik.http.routers.website.entrypoints=http"
-      - "traefik.http.routers.website.rule=Host(`{{ server_root_domain }}`)"
-      - "traefik.http.routers.website.middlewares=website-https-redirect"
-      - "traefik.http.middlewares.website-https-redirect.redirectscheme.scheme=https"
-      - "traefik.http.middlewares.website-https-redirect.redirectscheme.permanent=true"
-
-      # HTTPS
-      - "traefik.http.routers.website-secure.entrypoints=https"
-      - "traefik.http.routers.website-secure.rule=Host(`{{ server_root_domain }}`)"
-      - "traefik.http.routers.website-secure.tls=true"
-      - "traefik.http.routers.website-secure.tls.certresolver=myresolver"
-      - "traefik.http.routers.website-secure.service=website"
-
-      # Backend
-      - "traefik.http.services.website.loadbalancer.server.port=8080"
-    networks:
-      - proxy
   homepage:
     image: ghcr.io/gethomepage/homepage:v2.9.1
     container_name: homepage
