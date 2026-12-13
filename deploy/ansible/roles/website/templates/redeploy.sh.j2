@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+# Pull the freshly released image and recreate only the website container.
+# This script runs inside the webhook container, which shares the host Docker
+# socket and mounts the compose project at the same path as on the host.
+cd "{{ website_compose_project_dir }}"
+
+docker compose pull website
+docker compose up -d --no-deps website

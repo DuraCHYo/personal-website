@@ -27,6 +27,52 @@ services:
     networks:
       - proxy
 
+  webhook:
+    image: "{{ website_webhook_image }}"
+    container_name: webhook
+    restart: unless-stopped
+    command:
+      - "/opt/webhook/{{ website_webhook_version }}/webhook"
+      - "-hooks"
+      - "/etc/webhook/hooks.yaml"
+      - "-template"
+      - "-verbose"
+      - "-ip"
+      - "0.0.0.0"
+      - "-port"
+      - "{{ website_webhook_port }}"
+    environment:
+      DOCKER_HOST: "unix:///var/run/docker.sock"
+      WEBHOOK_SECRET: "{{ website_webhook_secret }}"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "{{ website_compose_project_dir }}:{{ website_compose_project_dir }}"
+      - "{{ website_webhook_install_root }}:/opt/webhook:ro"
+      - "{{ website_webhook_config_dir }}:/etc/webhook:ro"
+      - "{{ website_webhook_scripts_dir }}:/var/scripts:ro"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.webhook.entrypoints=http"
+      - "traefik.http.routers.webhook.rule=Host(`{{ website_webhook_subdomain_name }}.{{ server_root_domain }}`) && Path(`/hooks/{{ website_webhook_hook_id }}`)"
+      - "traefik.http.routers.webhook.middlewares=webhook-https-redirect"
+      - "traefik.http.middlewares.webhook-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.webhook-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.webhook-secure.entrypoints=https"
+      - "traefik.http.routers.webhook-secure.rule=Host(`{{ website_webhook_subdomain_name }}.{{ server_root_domain }}`) && Path(`/hooks/{{ website_webhook_hook_id }}`)"
+      - "traefik.http.routers.webhook-secure.tls=true"
+      - "traefik.http.routers.webhook-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.webhook-secure.service=webhook"
+
+      # Backend
+      - "traefik.http.services.webhook.loadbalancer.server.port={{ website_webhook_port }}"
+    networks:
+      - proxy
+
 networks:
   proxy:
     external: true
