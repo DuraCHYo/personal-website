@@ -1,0 +1,12 @@
+- id: {{ website_webhook_hook_id }}
+  execute-command: "/var/scripts/redeploy.sh"
+  command-working-directory: "{{ website_compose_project_dir }}"
+  http-methods:
+    - POST
+  trigger-rule:
+    match:
+      type: "payload-hmac-sha256"
+      secret: '{% raw %}{{ getenv "WEBHOOK_SECRET" }}{% endraw %}'
+      parameter:
+        source: "header"
+        name: "X-Hub-Signature-256"

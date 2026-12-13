@@ -45,3 +45,23 @@ jobs:
           args: release --clean
       env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  redeploy:
+    needs: release
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Trigger the redeploy webhook
+        env:
+          WEBHOOK_SECRET: ${{ secrets.REDEPLOY_WEBHOOK_SECRET }}
+          WEBHOOK_URL: https://webhook.${{ vars.SERVER_ROOT_DOMAIN || 'depishev.dpdns.org' }}/hooks/redeploy-webhook
+        run: |
+          set -euo pipefail
+
+          payload='{}'
+          signature=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')
+
+          curl -fsS -X POST \
+            -H "Content-Type: application/json" \
+            -H "X-Hub-Signature-256: sha256=$signature" \
+            --data "$payload" \
+            "$WEBHOOK_URL"
+
