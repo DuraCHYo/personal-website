@@ -71,7 +71,8 @@ body::after {
   color: #fff;
 }
 
-a:focus-visible {
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -161,6 +162,13 @@ a:focus-visible {
   white-space: nowrap;
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -183,6 +191,41 @@ a:focus-visible {
   background: var(--accent-3);
   box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.12);
   animation: pulse 2.4s ease-in-out infinite;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.lang-switch svg {
+  width: 13px;
+  height: 13px;
+}
+
+.lang-switch:hover {
+  transform: translateY(-1px);
+  color: var(--text);
+  border-color: rgba(125, 211, 252, 0.45);
+  background: rgba(125, 211, 252, 0.08);
 }
 
 /* Герой */
@@ -274,11 +317,11 @@ a:focus-visible {
     border-color 0.25s ease;
 }
 
-.btn span {
+.btn .btn__arrow {
   transition: transform 0.25s ease;
 }
 
-.btn:hover span {
+.btn:hover .btn__arrow {
   transform: translateX(2px);
 }
 
@@ -807,8 +850,21 @@ a:focus-visible {
     font-size: 0.86rem;
   }
 
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .topbar__actions {
+    gap: 8px;
+  }
+
   .status {
     padding: 6px 10px;
+    font-size: 0.62rem;
+  }
+
+  .lang-switch {
+    padding: 6px 9px;
     font-size: 0.62rem;
   }
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{ .Lang }}">
 
 <head>
   <meta charset="UTF-8">
@@ -7,6 +7,10 @@
   <meta name="description" content="{{ .Name }} — {{ .Role }}. {{ .Description }}">
   <meta name="theme-color" content="#06080f">
   <title>{{ .Name }} — {{ .Role }}</title>
+
+  <link rel="alternate" hreflang="ru" href="/">
+  <link rel="alternate" hreflang="en" href="/en">
+  <link rel="alternate" hreflang="x-default" href="/">
 
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
@@ -22,23 +26,37 @@
         <span class="brand__mark" aria-hidden="true">DE</span>
         <span class="brand__name">{{ .Name }}</span>
       </div>
-      <span class="status"><span class="status__dot" aria-hidden="true"></span> открыт к проектам</span>
+      <div class="topbar__actions">
+        <span class="status"><span class="status__dot" aria-hidden="true"></span> <span
+            data-i18n="Labels.Status">{{ .Labels.Status }}</span></span>
+        <button type="button" class="lang-switch" id="lang-switch" aria-label="{{ .SwitchAria }}"
+          title="{{ .SwitchAria }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18" />
+            <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z" />
+          </svg>
+          <span id="lang-switch-label">{{ .SwitchLabel }}</span>
+        </button>
+      </div>
     </header>
 
     <section class="hero">
       <div class="hero__text">
         <p class="eyebrow">DevOps · Backend</p>
         <h1>{{ .Name }}</h1>
-        <p class="role">{{ .Role }}</p>
-        <p class="lead">{{ .Description }}</p>
+        <p class="role" data-i18n="Role">{{ .Role }}</p>
+        <p class="lead" data-i18n="Description">{{ .Description }}</p>
         <div class="actions">
           {{ if .Email }}
-          <a class="btn btn--primary" href="https://t.me/{{ .Telegram }}">Написать мне <span
+          <a class="btn btn--primary" href="https://t.me/{{ .Telegram }}"><span
+              data-i18n="Labels.ContactButton">{{ .Labels.ContactButton }}</span> <span class="btn__arrow"
               aria-hidden="true">→</span></a>
           {{ end }}
           {{ if .GitHub }}
           <a class="btn btn--ghost" href="{{ .GitHub }}" target="_blank" rel="noopener noreferrer">GitHub <span
-              aria-hidden="true">↗</span></a>
+              class="btn__arrow" aria-hidden="true">↗</span></a>
           {{ end }}
         </div>
       </div>
@@ -59,7 +77,7 @@
           <div class="console__out">{{ range $i, $skill := .Skills }}{{ if $i }} · {{ end }}{{ $skill }}{{ end }}</div>
           <div class="console__row"><span class="console__prompt">➜</span> <span class="console__cmd">status</span>
           </div>
-          <div class="console__out console__out--ok">available for new projects</div>
+          <div class="console__out console__out--ok" data-i18n="Labels.ConsoleStatus">{{ .Labels.ConsoleStatus }}</div>
           <div class="console__row"><span class="console__prompt">➜</span> <span class="console__cursor"></span></div>
         </div>
       </aside>
@@ -68,7 +86,7 @@
     <section class="section">
       <div class="section__head">
         <span class="section__index">01</span>
-        <h2>Навыки</h2>
+        <h2 data-i18n="Labels.Skills">{{ .Labels.Skills }}</h2>
       </div>
       <ul class="skills">
         {{ range .Skills }}<li class="skill">{{ . }}</li>{{ end }}
@@ -78,7 +96,7 @@
     <section class="section">
       <div class="section__head">
         <span class="section__index">02</span>
-        <h2>Образование</h2>
+        <h2 data-i18n="Labels.Education">{{ .Labels.Education }}</h2>
       </div>
       <div class="education">
         <span class="education__icon" aria-hidden="true">
@@ -89,11 +107,11 @@
           </svg>
         </span>
         <div class="education__body">
-          <span class="education__label">Высшее образование</span>
-          <p class="education__place">{{ .Personal.University }}</p>
+          <span class="education__label" data-i18n="Labels.EducationLabel">{{ .Labels.EducationLabel }}</span>
+          <p class="education__place" data-i18n="Personal.University">{{ .Personal.University }}</p>
           <ul class="education__meta">
-            <li>{{ .Personal.GraduateYear }} год выпуска</li>
-            <li>{{ .Personal.Location }}</li>
+            <li data-i18n="Graduated">{{ .Graduated }}</li>
+            <li data-i18n="Personal.Location">{{ .Personal.Location }}</li>
           </ul>
         </div>
       </div>
@@ -102,7 +120,7 @@
     <section class="section">
       <div class="section__head">
         <span class="section__index">03</span>
-        <h2>Контакты</h2>
+        <h2 data-i18n="Labels.Contacts">{{ .Labels.Contacts }}</h2>
       </div>
       <div class="links">
         {{ if .Email }}
@@ -159,9 +177,58 @@
 
     <footer class="footer">
       <span>© 2026 {{ .Name }}</span>
-      <span>Сделано с любовью к Go</span>
+      <span data-i18n="Labels.FooterMadeWith">{{ .Labels.FooterMadeWith }}</span>
     </footer>
   </main>
+
+  <script id="i18n-data" type="application/json">{{ .I18n }}</script>
+  <script>
+    (function () {
+      var dataEl = document.getElementById("i18n-data");
+      var button = document.getElementById("lang-switch");
+      var label = document.getElementById("lang-switch-label");
+      if (!dataEl || !button || !label) return;
+
+      var data = JSON.parse(dataEl.textContent);
+
+      function lookup(obj, path) {
+        return path.split(".").reduce(function (acc, key) {
+          return acc && typeof acc === "object" ? acc[key] : undefined;
+        }, obj);
+      }
+
+      function applyLang(lang) {
+        var t = data[lang];
+        if (!t) return;
+        var currentLang = lang;
+        var nextLang = currentLang === "en" ? "ru" : "en";
+        var nextAria = nextLang === "en" ? "Switch to English" : "Переключить на русский язык";
+
+        document.documentElement.lang = currentLang;
+        document.title = t.Name + " — " + t.Role;
+        var meta = document.querySelector('meta[name="description"]');
+        if (meta) meta.setAttribute("content", t.Name + " — " + t.Role + ". " + t.Description);
+
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          var value = lookup(t, el.getAttribute("data-i18n"));
+          if (typeof value === "string") el.textContent = value;
+        });
+
+        label.textContent = nextLang.toUpperCase();
+        button.setAttribute("aria-label", nextAria);
+        button.title = nextAria;
+
+        var url = currentLang === "en" ? "/en" : "/";
+        if (window.location.pathname !== url) {
+          window.history.replaceState(null, "", url);
+        }
+      }
+
+      button.addEventListener("click", function () {
+        applyLang(document.documentElement.lang === "en" ? "ru" : "en");
+      });
+    })();
+  </script>
 </body>
 
 </html>
