@@ -6,8 +6,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-
-	"github.com/durachyo/personal-website/config"
 )
 
 //go:embed assets
@@ -19,33 +17,25 @@ var templatesFS embed.FS
 var tmpl = template.Must(template.ParseFS(templatesFS, "templates/index.html"))
 
 func index(w http.ResponseWriter, r *http.Request) {
-	data := config.UserInfo{
-		Name:        "Danila Epishev",
-		Role:        "DevOps · Go · Python · Backend-разработчик",
-		Description: "Собираю аккуратные и быстрые сервисы на Go, автоматизирую инфраструктуру и разворачиваю всё в Kubernetes и Docker. Люблю простые решения, которые работают без сюрпризов.",
-		Email:       "dk3315@ya.ru",
-		Telegram:    "depishev",
-		GitHub:      "https://github.com/durachyo",
-		Skills: []string{
-			"Go",
-			"Kubernetes",
-			"Python",
-			"FastAPI",
-			"Linux",
-			"Docker",
-			"Ansible",
-			"Terraform",
-			"Traefik",
-			"Istio",
-			"REST API",
-			"Git",
-		},
-		Personal     : config.PersonalInfo{
-			University  : "РТУ МИРЭА – Российский технологический университет",
-			GraduateYear: 2023,
-			Location    : "Москва, Россия",
-		},
+	var lang string
+	switch r.URL.Path {
+	case "/":
+		lang = langRU
+	case "/en", "/en/":
+		lang = langEN
+	default:
+		http.NotFound(w, r)
+		return
 	}
+
+	data, err := newIndexView(lang)
+	if err != nil {
+		slog.Error("Failed to build index view", "error", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Language", lang)
 	if err := tmpl.Execute(w, data); err != nil {
 		slog.Error("Failed to execute template", "error", err)
 	}
