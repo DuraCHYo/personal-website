@@ -12,6 +12,8 @@ const (
 	langEN = "en"
 )
 
+const siteURL = "https://depishev.dpdns.org"
+
 type pageLabels struct {
 	Status         string
 	ConsoleStatus  string
@@ -31,6 +33,7 @@ type pageData struct {
 	SwitchLang  string
 	SwitchLabel string
 	SwitchAria  string
+	SiteURL     string
 }
 
 type indexView struct {
@@ -98,6 +101,7 @@ func pageFor(lang string) pageData {
 			SwitchLang:  langRU,
 			SwitchLabel: "RU",
 			SwitchAria:  "Переключить на русский язык",
+			SiteURL:     siteURL,
 		}
 	}
 
@@ -144,5 +148,6 @@ func pageFor(lang string) pageData {
 		SwitchLang:  langEN,
 		SwitchLabel: "EN",
 		SwitchAria:  "Switch to English",
+		SiteURL:     siteURL,
 	}
 }
