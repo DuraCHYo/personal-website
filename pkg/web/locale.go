@@ -1,10 +1,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"html/template"
+	"log/slog"
 
-	"github.com/durachyo/personal-website/config"
+	"github.com/durachyo/personal-website/pkg/config"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -13,6 +16,21 @@ const (
 )
 
 const siteURL = "https://depishev.dpdns.org"
+
+var defaultSkills = []string{
+	"Go",
+	"Kubernetes",
+	"Python",
+	"FastAPI",
+	"Linux",
+	"Docker",
+	"Ansible",
+	"Terraform",
+	"Traefik",
+	"Istio",
+	"REST API",
+	"Git",
+}
 
 type pageLabels struct {
 	Status         string
@@ -41,22 +59,48 @@ type indexView struct {
 	I18n template.JS
 }
 
-func newIndexView(lang string) (indexView, error) {
+func newIndexView(lang string, pool *pgxpool.Pool, ctx context.Context) (indexView, error) {
+	skills, err := loadSkills(ctx, pool)
+	if err != nil {
+		slog.Error("Failed to load skills from database, using fallback", "error", err)
+		skills = defaultSkills
+	}
 	all := map[string]pageData{
-		langRU: pageFor(langRU),
-		langEN: pageFor(langEN),
+		langRU: pageFor(langRU, skills),
+		langEN: pageFor(langEN, skills),
 	}
 	raw, err := json.Marshal(all)
 	if err != nil {
 		return indexView{}, err
 	}
 	return indexView{
-		pageData: pageFor(lang),
+		pageData: pageFor(lang, skills),
 		I18n:     template.JS(raw),
 	}, nil
 }
 
-func pageFor(lang string) pageData {
+func loadSkills(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
+	rows, err := pool.Query(ctx, "SELECT name FROM skills ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	skills := make([]string, 0)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		skills = append(skills, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return skills, nil
+}
+
+func pageFor(lang string, skills []string) pageData {
 	if lang == langEN {
 		return pageData{
 			UserInfo: config.UserInfo{
@@ -66,20 +110,7 @@ func pageFor(lang string) pageData {
 				Email:       "dk3315@ya.ru",
 				Telegram:    "depishev",
 				GitHub:      "https://github.com/durachyo",
-				Skills: []string{
-					"Go",
-					"Kubernetes",
-					"Python",
-					"FastAPI",
-					"Linux",
-					"Docker",
-					"Ansible",
-					"Terraform",
-					"Traefik",
-					"Istio",
-					"REST API",
-					"Git",
-				},
+				Skills:      skills,
 				Personal: config.PersonalInfo{
 					University:   "RTU MIREA — Russian Technological University",
 					GraduateYear: 2023,
@@ -113,20 +144,7 @@ func pageFor(lang string) pageData {
 			Email:       "dk3315@ya.ru",
 			Telegram:    "depishev",
 			GitHub:      "https://github.com/durachyo",
-			Skills: []string{
-				"Go",
-				"Kubernetes",
-				"Python",
-				"FastAPI",
-				"Linux",
-				"Docker",
-				"Ansible",
-				"Terraform",
-				"Traefik",
-				"Istio",
-				"REST API",
-				"Git",
-			},
+			Skills:      skills,
 			Personal: config.PersonalInfo{
 				University:   "РТУ МИРЭА – Российский технологический университет",
 				GraduateYear: 2023,

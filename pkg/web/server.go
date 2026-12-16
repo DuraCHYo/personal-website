@@ -1,11 +1,16 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"html/template"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed assets
@@ -16,7 +21,7 @@ var templatesFS embed.FS
 
 var tmpl = template.Must(template.ParseFS(templatesFS, "templates/index.html"))
 
-func index(w http.ResponseWriter, r *http.Request) {
+func index(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool) {
 	var lang string
 	switch r.URL.Path {
 	case "/":
@@ -28,7 +33,10 @@ func index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, err := newIndexView(lang)
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	data, err := newIndexView(lang, pool, ctx)
 	if err != nil {
 		slog.Error("Failed to build index view", "error", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -46,10 +54,30 @@ func Run() {
 	if err != nil {
 		panic(err)
 	}
-	mux := http.NewServeMux()
 
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		slog.Error("Failed to init database pool", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		slog.Error("Database is unreachable", "error", err)
+	}
+	gooseCtx, gooseCancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer gooseCancel()
+	if err := runMigrations(gooseCtx, pool); err != nil {
+		slog.Error("Failed to run migrations", "error", err)
+		os.Exit(1)
+	}
+
+	mux := http.NewServeMux()
 	mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(assets))))
-	mux.HandleFunc("/", index)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		index(w, r, pool)
+	})
 
 	slog.Info("Starting server at port 8080")
 	err = http.ListenAndServe(":8080", withLogging(mux))

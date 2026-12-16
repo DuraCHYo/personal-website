@@ -4,6 +4,8 @@ services:
     container_name: website
     pull_policy: always
     restart: unless-stopped
+    environment:
+      DATABASE_URL: {{ website_database_url_secret }}
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
