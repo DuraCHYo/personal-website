@@ -6,7 +6,7 @@ Two independent Docker Compose stacks are deployed to separate directories:
 
 | Directory | Ansible role | Services |
 |-----------|--------------|----------|
-| `/opt/infrastructure` | `roles/infrastructure` | traefik, pihole, homepage, dockhand, netdata |
+| `/opt/infrastructure` | `roles/infrastructure` | traefik, pihole, homepage, dockhand |
 | `/opt/personal-website` | `roles/website` | website, webhook |
 
 Both stacks attach containers to the shared external `proxy` Docker network, so

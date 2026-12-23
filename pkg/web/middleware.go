@@ -65,19 +65,19 @@ func withLogging(next http.Handler) http.Handler {
 		}
 
 		attrs := []any{
-			"request_id" , requestID,
-			"method"     , r.Method,
-			"path"       , r.URL.Path,
-			"query"      , r.URL.RawQuery,
-			"proto"      , r.Proto,
-			"status"     , status,
-			"bytes"      , rw.bytes,
+			"request_id", requestID,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"query", r.URL.RawQuery,
+			"proto", r.Proto,
+			"status", status,
+			"bytes", rw.bytes,
 			"duration_ms", float64(time.Since(start).Microseconds()) / 1000,
-			"remote_ip"  , clientIP(r),
-			"host"       , r.Host,
-			"scheme"     , requestScheme(r),
-			"user_agent" , r.UserAgent(),
-			"referer"    , r.Referer(),
+			"remote_ip", clientIP(r),
+			"host", r.Host,
+			"scheme", requestScheme(r),
+			"user_agent", r.UserAgent(),
+			"referer", r.Referer(),
 		}
 
 		switch {
@@ -108,7 +108,7 @@ func newRequestID() string {
 // определяет адрес клиента с учётом прокси (Traefik).
 func clientIP(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-		for _, part := range strings.Split(forwarded, ",") {
+		for part := range strings.SplitSeq(forwarded, ",") {
 			if ip := strings.TrimSpace(part); ip != "" {
 				return ip
 			}
