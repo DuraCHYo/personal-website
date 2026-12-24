@@ -10,4 +10,4 @@ ON CONFLICT(name) DO NOTHING;
 -- +goose Down
 DELETE
 FROM skills
-WHERE name IN ('GitOps', 'Observability', 'ELK/OVD', 'VictoriaMetrics · Logs · Traces');
+WHERE name IN ('GitOps', 'Observability', 'ELK/OpenSearch', 'VictoriaMetrics · Logs · Traces');
