@@ -1,0 +1,37 @@
+# Route requests between VictoriaMetrics and VictoriaLogs.
+# Authenticated users can only run select/query requests.
+users:
+  - username: "{{ vmauth_username }}"
+    password: "{{ vmauth_password }}"
+    headers:
+      # Do not forward Basic Auth credentials to the backends.
+      - "Authorization:"
+    url_map:
+      # VictoriaLogs API: /logs/select/logsql/... -> /select/logsql/...
+      - src_paths:
+          - "/logs/select/.*"
+        drop_src_path_prefix_parts: 1
+        url_prefix: http://victorialogs:9428
+      # VictoriaLogs UI: /logs/vmui/... -> /select/vmui/...
+      - src_paths:
+          - "/logs/vmui"
+          - "/logs/vmui/.*"
+        drop_src_path_prefix_parts: 1
+        url_prefix: http://victorialogs:9428/select
+      # VictoriaMetrics UI and API: /metrics/... -> /...
+      - src_paths:
+          - "/metrics"
+          - "/metrics/.*"
+        drop_src_path_prefix_parts: 1
+        url_prefix: http://victoriametrics:8428
+
+# Ingestion stays unauthenticated for internal services (otel-collector) and is
+# restricted to the internal vmauth hostname so it is not reachable through Traefik.
+unauthorized_user:
+  url_map:
+    - src_paths:
+        - "/insert/.*"
+      src_hosts:
+        - "vmauth(:8427)?"
+      url_prefix:
+        - http://victorialogs:9428

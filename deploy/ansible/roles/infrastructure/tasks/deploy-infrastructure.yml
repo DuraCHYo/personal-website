@@ -1,0 +1,7 @@
+- name: Deploy the infrastructure docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ infrastructure_compose_project_dir }}/docker-compose.yml"
+    mode: "0644"
+  changed_when: true
+  notify: Recreate the infrastructure stack

@@ -104,6 +104,7 @@ services:
       - "traefik.http.middlewares.pihole-root-rewrite.replacePath.path=/admin/"
     networks:
       - proxy
+  
   homepage:
     image: ghcr.io/gethomepage/homepage:v2.9.1
     container_name: homepage
@@ -144,6 +145,7 @@ services:
       - "traefik.http.services.homepage.loadbalancer.server.port=3000"
     networks:
       - proxy
+
   dockhand:
     image: fnsys/dockhand:v1.0.61
     container_name: dockhand
@@ -174,7 +176,77 @@ services:
     networks:
       - proxy
 
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck"]
+    command:
+      - "--storageDataPath=/vlogs"
+      - "--retentionPeriod=7d"
+    volumes:
+      - vldata:/vlogs
+    networks:
+      - proxy
+    restart: always
 
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.146.0
+    volumes:
+      - vmdata:/storage
+      - "{{ victoriametrics_configuration_folder }}/prometheus-vl-single.yml:/etc/prometheus/prometheus.yml:ro"
+    command:
+      - "--storageDataPath=/storage"
+      - "--retentionPeriod=3d"
+      - "--promscrape.config=/etc/prometheus/prometheus.yml"
+    networks:
+      - proxy
+    restart: always
+
+  vmauth:
+    image: victoriametrics/vmauth:v1.146.0
+    depends_on:
+      - "victoriametrics"
+      - "victorialogs"
+    volumes:
+      - "{{ vmauth_configuration_folder }}/auth-vl-single.yml:/etc/auth.yml:ro"
+    command:
+      - "--auth.config=/etc/auth.yml"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP -> HTTPS
+      - "traefik.http.routers.vmauth.entrypoints=http"
+      - "traefik.http.routers.vmauth.rule=Host(`{{ vmauth_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.vmauth.middlewares=vmauth-https-redirect"
+      - "traefik.http.middlewares.vmauth-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.vmauth-https-redirect.redirectscheme.permanent=true"
+
+      # HTTPS
+      - "traefik.http.routers.vmauth-secure.entrypoints=https"
+      - "traefik.http.routers.vmauth-secure.rule=Host(`{{ vmauth_subdomain_name }}.{{ server_root_domain }}`)"
+      - "traefik.http.routers.vmauth-secure.tls=true"
+      - "traefik.http.routers.vmauth-secure.tls.certresolver=myresolver"
+      - "traefik.http.routers.vmauth-secure.service=vmauth"
+
+      # Backend
+      - "traefik.http.services.vmauth.loadbalancer.server.port=8427"
+    networks:
+      - proxy
+    restart: always
+
+  otel-collector:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector:0.167.0
+    container_name: otel-collector
+    restart: unless-stopped
+    volumes:
+      - "{{ otelcol_configuration_folder }}:{{ otelcol_configuration_folder }}:ro"
+    networks:
+      - proxy
 networks:
   proxy:
     external: true
+
+volumes:
+  vldata: {}
+  vmdata: {}

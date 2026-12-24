@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: {{ website_database_url_secret }}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
