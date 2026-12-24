@@ -178,6 +178,7 @@ services:
 
   victorialogs:
     image: victoriametrics/victoria-logs:v1.56.0
+    container_name: victorialogs
     healthcheck:
       test: ["CMD", "/victoria-logs-prod", "-healthcheck"]
     command:
@@ -191,6 +192,7 @@ services:
 
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.146.0
+    container_name: victoriametrics
     volumes:
       - vmdata:/storage
       - "{{ victoriametrics_configuration_folder }}/prometheus-vl-single.yml:/etc/prometheus/prometheus.yml:ro"
@@ -204,6 +206,7 @@ services:
 
   vmauth:
     image: victoriametrics/vmauth:v1.146.0
+    container_name: vmauth
     depends_on:
       - "victoriametrics"
       - "victorialogs"
