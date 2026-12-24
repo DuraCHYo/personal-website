@@ -1,0 +1,36 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  otlp_http:
+    logs_endpoint: http://vmauth:8427/insert/opentelemetry/v1/logs
+    sending_queue:
+      batch:
+        flush_timeout: 1s
+        min_size: 8192
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1777
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [health_check, pprof, zpages]
+  pipelines:
+    #    traces:
+    #      receivers: [otlp]
+    #      exporters: [otlp_grpc]
+    #    metrics:
+    #      receivers: [otlp]
+    #      exporters: [otlp_grpc]
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http]

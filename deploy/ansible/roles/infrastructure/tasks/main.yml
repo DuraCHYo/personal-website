@@ -10,6 +10,9 @@
     - "{{ homepage_configuration_folder }}"
     - "{{ letsencrypt_acme_path }}"
     - "{{ dockhand_data_directory }}"
+    - "{{ victoriametrics_configuration_folder }}"
+    - "{{ vmauth_configuration_folder }}"
+    - "{{ otelcol_configuration_folder }}"
 
 - name: Ensure the ACME storage file exists with the right permissions
   ansible.builtin.file:
@@ -31,10 +34,33 @@
     cmd: docker network create proxy
   when: proxy_network.rc != 0
 
-- name: Deploy the infrastructure docker-compose file
+- include_tasks: "deploy-infrastructure.yml"
+
+- name: Deploy VictoriaMetrics scrape configuration
+  ansible.builtin.copy:
+    src: prometheus-vl-single.yml
+    dest: "{{ victoriametrics_configuration_folder }}/prometheus-vl-single.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  changed_when: true
+  notify: Recreate the infrastructure stack
+
+- name: Deploy vmauth configuration
   ansible.builtin.template:
-    src: docker-compose.yml.j2
-    dest: "{{ infrastructure_compose_project_dir }}/docker-compose.yml"
+    src: auth-vl-single.yml.j2
+    dest: "{{ vmauth_configuration_folder }}/auth-vl-single.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Recreate the infrastructure stack
+
+- name: Deploy OpenTelemetry collector configuration
+  ansible.builtin.copy:
+    src: otel-collector-config.yaml
+    dest: "{{ otelcol_configuration_folder }}/config.yaml"
+    owner: root
+    group: root
     mode: "0644"
   changed_when: true
   notify: Recreate the infrastructure stack

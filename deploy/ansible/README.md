@@ -82,6 +82,14 @@ Subdomains exposed through Traefik:
 - `traefik.<root-domain>` — Traefik dashboard (HTTP basic auth)
 - `pihole.<root-domain>` — PiHole dashboard (built-in password auth)
 - `docker.<root-domain>` — Dockhand dashboard (built-in password auth)
+- `vmauth.<root-domain>` — VictoriaMetrics/VictoriaLogs query API and UI
+  (vmauth Basic Auth, `vmauth_username` / vaulted `vmauth_password`):
+  - `https://vmauth.<root-domain>/metrics/vmui/` — VictoriaMetrics UI
+  - `https://vmauth.<root-domain>/metrics/api/v1/*` — VictoriaMetrics API
+  - `https://vmauth.<root-domain>/logs/vmui/` — VictoriaLogs UI
+  - `https://vmauth.<root-domain>/logs/select/logsql/*` — VictoriaLogs API
+  - `/metrics/*` is routed to VictoriaMetrics, `/logs/*` to VictoriaLogs.
+    Ingestion (`/insert/*`) is not exposed through Traefik.
 - `webhook.<root-domain>` — redeploy webhook (HMAC-SHA256 protected, only
   `/hooks/redeploy-webhook`)
 
@@ -92,4 +100,9 @@ hash and update the vaulted `traefik_dashboard_auth_users` variable:
 HASH=$(htpasswd -nbB -C 12 admin 'new-password')
 ansible-vault encrypt_string --vault-password-file=../../.vault_pass \
   --name 'traefik_dashboard_auth_users' "$HASH"
+```
+```Print encrypted password with ansible
+ansible localhost -m debug -a "var=vmauth_password" \
+-e @roles/infrastructure/defaults/main.yml \
+--vault-password-file=../../.vault_pass
 ```

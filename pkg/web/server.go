@@ -70,7 +70,6 @@ func Run() {
 	defer gooseCancel()
 	if err := runMigrations(gooseCtx, pool); err != nil {
 		slog.Error("Failed to run migrations", "error", err)
-		os.Exit(1)
 	}
 
 	mux := http.NewServeMux()
