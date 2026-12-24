@@ -20,6 +20,14 @@ const (
 	shutdownTimeout = 10 * time.Second
 )
 
+type stdoutErrorHandler struct {
+	logger *slog.Logger
+}
+
+func (h stdoutErrorHandler) Handle(err error) {
+	h.logger.Error("OpenTelemetry error", "error", err)
+}
+
 // SetupLogging configures the default slog logger to write JSON logs to stdout
 // and, when the OTLP exporter can be created, also send them via OpenTelemetry.
 // The returned function flushes and shuts down the OTel logger provider.
@@ -51,6 +59,7 @@ func SetupLogging(ctx context.Context) func() {
 		log.WithProcessor(log.NewBatchProcessor(exporter)),
 	)
 	otel.SetLoggerProvider(provider)
+	otel.SetErrorHandler(stdoutErrorHandler{logger: slog.New(stdoutHandler)})
 
 	otelHandler := otelslog.NewHandler(serviceName, otelslog.WithLoggerProvider(provider))
 	slog.SetDefault(slog.New(fanoutHandler{handlers: []slog.Handler{stdoutHandler, otelHandler}}))

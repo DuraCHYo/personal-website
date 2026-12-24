@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"embed"
+	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -49,24 +51,23 @@ func index(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool) {
 	}
 }
 
-func Run() {
+func Run(ctx context.Context) error {
 	assets, err := fs.Sub(assetsFS, "assets")
 	if err != nil {
 		panic(err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	dbCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(dbCtx, os.Getenv("DATABASE_URL"))
 	if err != nil {
-		slog.Error("Failed to init database pool", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("init database pool: %w", err)
 	}
 	defer pool.Close()
-	if err := pool.Ping(ctx); err != nil {
+	if err := pool.Ping(dbCtx); err != nil {
 		slog.Error("Database is unreachable", "error", err)
 	}
-	gooseCtx, gooseCancel := context.WithTimeout(context.Background(), 60*time.Second)
+	gooseCtx, gooseCancel := context.WithTimeout(ctx, 60*time.Second)
 	defer gooseCancel()
 	if err := runMigrations(gooseCtx, pool); err != nil {
 		slog.Error("Failed to run migrations", "error", err)
@@ -78,9 +79,29 @@ func Run() {
 		index(w, r, pool)
 	})
 
-	slog.Info("Starting server at port 8080")
-	err = http.ListenAndServe(":8080", withLogging(mux))
-	if err != nil {
-		slog.Error("Failed to start server", "error", err)
+	srv := &http.Server{
+		Addr:    ":8080",
+		Handler: withLogging(mux),
+	}
+	serveErr := make(chan error, 1)
+	go func() {
+		slog.Info("Starting server at port 8080")
+		serveErr <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serveErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("start server: %w", err)
+		}
+		return nil
+	case <-ctx.Done():
+		slog.Info("Shutting down server")
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shutdown server: %w", err)
+		}
+		return nil
 	}
 }

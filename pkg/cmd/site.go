@@ -1,7 +1,11 @@
 package cmd
 
-import "github.com/durachyo/personal-website/pkg/web"
+import (
+	"context"
 
-func Execute() {
-	web.Run()
+	"github.com/durachyo/personal-website/pkg/web"
+)
+
+func Execute(ctx context.Context) error {
+	return web.Run(ctx)
 }
