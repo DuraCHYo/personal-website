@@ -17,14 +17,13 @@ spec:
         - name: vmauth
           image: victoriametrics/vmauth:v1.146.0
           args:
-            - --auth.config=/etc/auth.yml
+            - --auth.config=/etc/vmauth/auth.yml
           ports:
             - name: http
               containerPort: 8427
           volumeMounts:
             - name: auth-config
-              mountPath: /etc/auth.yml
-              subPath: auth.yml
+              mountPath: /etc/vmauth
               readOnly: true
           readinessProbe:
             tcpSocket:
