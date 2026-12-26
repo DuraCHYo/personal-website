@@ -119,8 +119,11 @@ Kustomization включено поле `decryption`
   только для чтения в `/host`.
 - `api.insecure` у Traefik включён только на внутреннем Service (порт 8080) для
   виджета Homepage; наружу этот порт не публикуется.
-- Если на сервере работает firewalld, роль `k3s` открывает 53/80/443 и
-  добавляет сети подов и сервисов в trusted-зону. Порт 6443 наружу не открыт.
+- Роль `k3s` устанавливает и включает firewalld с зоной `public` по умолчанию.
+  Наружу открыты только 22/tcp, 80/tcp, 443/tcp, 53/tcp и 53/udp (и
+  51820/udp при включённом WireGuard). Сети подов и сервисов добавлены в
+  trusted-зону. Порты 6443, 10250, 8472, 2379 и 2380 явно закрыты
+  rich-правилами `drop` для IPv4 и IPv6.
 - CoreDNS не должен использовать Pi-hole как upstream, иначе возможна петля
   DNS. `systemd-resolved` на хосте отключается ролью `server`.
 - `FTLCONF_webserver_api_trustedProxies` в `apps/pihole/deployment.yaml` равен

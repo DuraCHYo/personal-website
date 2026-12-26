@@ -6,6 +6,7 @@
       - tar
       - iptables
       - container-selinux
+      - firewalld
     state: present
 
 - name: Ensure kernel modules are loaded on boot
@@ -49,34 +50,69 @@
     regexp: '^([^#].*\sswap\s.*)$'
     replace: '# \1'
 
-- name: Gather service facts
-  ansible.builtin.service_facts:
+- name: Enable and start firewalld
+  ansible.builtin.systemd_service:
+    name: firewalld
+    enabled: true
+    state: started
 
-- name: Configure firewalld
-  when: ansible_facts.services.get('firewalld.service', {}).get('state', '') == 'running'
-  block:
-    - name: Open public ports in firewalld
-      ansible.posix.firewalld:
-        port: "{{ item }}"
-        permanent: true
-        immediate: true
-        state: enabled
-      loop:
-        - 80/tcp
-        - 443/tcp
-        - 53/tcp
-        - 53/udp
+- name: Set the firewalld default zone to public
+  ansible.builtin.command:
+    cmd: firewall-cmd --set-default-zone=public
+  changed_when: false
 
-    - name: Trust Kubernetes pod and service networks
-      ansible.posix.firewalld:
-        source: "{{ item }}"
-        zone: trusted
-        permanent: true
-        immediate: true
-        state: enabled
-      loop:
-        - 10.42.0.0/16
-        - 10.43.0.0/16
+- name: Open public ports in firewalld
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    zone: public
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - 22/tcp
+    - 80/tcp
+    - 443/tcp
+    - 53/tcp
+    - 53/udp
+
+- name: Open the WireGuard port in firewalld
+  ansible.posix.firewalld:
+    port: "{{ wg_listen_port | default(51820) }}/udp"
+    zone: public
+    permanent: true
+    immediate: true
+    state: enabled
+  when: server_install_ipv6_broadcast_vpn | default(false) | bool
+
+- name: Trust Kubernetes pod and service networks
+  ansible.posix.firewalld:
+    source: "{{ item }}"
+    zone: trusted
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+
+- name: Drop external access to cluster-internal ports
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="{{ item.family }}" port port="{{ item.port }}" protocol="{{ item.protocol }}" drop'
+    zone: public
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - { family: ipv4, port: 6443, protocol: tcp }
+    - { family: ipv6, port: 6443, protocol: tcp }
+    - { family: ipv4, port: 10250, protocol: tcp }
+    - { family: ipv6, port: 10250, protocol: tcp }
+    - { family: ipv4, port: 8472, protocol: udp }
+    - { family: ipv6, port: 8472, protocol: udp }
+    - { family: ipv4, port: 2379, protocol: tcp }
+    - { family: ipv6, port: 2379, protocol: tcp }
+    - { family: ipv4, port: 2380, protocol: tcp }
+    - { family: ipv6, port: 2380, protocol: tcp }
 
 - name: Download the k3s install script
   ansible.builtin.get_url:
