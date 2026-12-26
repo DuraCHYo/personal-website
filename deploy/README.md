@@ -1,0 +1,127 @@
+# Инфраструктура
+
+Однонодовый кластер k3s на VPS. Состояние кластера описано в этом репозитории
+и поддерживается Flux. Ansible используется только для первичной настройки
+сервера, установки k3s и Flux.
+
+## Структура
+
+```
+deploy/
+  ansible/                    # настройка хоста, установка k3s и Flux
+    playbook.yaml
+    inventory.yaml
+    group_vars/all.yml        # зашифрованный Ansible Vault приватный ключ SOPS
+    roles/server/             # SSH, fail2ban, IPv6 forwarding, WireGuard
+    roles/k3s/                # установка k3s (встроенные Traefik и servicelb отключены)
+    roles/flux/               # контроллеры Flux, секрет sops-age, синхронизация с Git
+  k8s/
+    clusters/prod/            # точка входа Flux: Kustomization-ы
+      flux-system/            # манифест установки Flux и GitRepository
+      infrastructure.yaml     # cert-manager и traefik (Helm)
+      infrastructure-config.yaml  # ClusterIssuer, дашборд Traefik
+      monitoring.yaml
+      apps.yaml
+    infrastructure/           # namespaces, HelmRepository, HelmRelease
+    infrastructure-config/    # ClusterIssuer, маршрут и сертификат дашборда Traefik
+    monitoring/               # victoriametrics, victorialogs, vmauth,
+                              # otel-collector, node-exporter
+    apps/                     # pihole, homepage, website
+```
+
+## Namespace-ы
+
+| Namespace | Ресурсы |
+|-----------|---------|
+| `flux-system` | Контроллеры Flux, GitRepository, Kustomization-ы, секрет `sops-age` |
+| `cert-manager` | cert-manager |
+| `traefik` | Ingress-контроллер Traefik и дашборд |
+| `monitoring` | VictoriaMetrics, VictoriaLogs, vmauth, OTel Collector, node-exporter |
+| `pihole` | Pi-hole (hostPort 53 tcp/udp, PVC `/etc/pihole`) |
+| `homepage` | Панель Homepage |
+| `website` | Личный сайт |
+
+## Публичные адреса
+
+Сертификаты выпускает cert-manager (Let's Encrypt, HTTP-01 через Traefik).
+
+- `depishev.dpdns.org` — сайт
+- `home.depishev.dpdns.org` — Homepage
+- `pihole.depishev.dpdns.org` — Pi-hole (`/` перенаправляется на `/admin/`)
+- `traefik.depishev.dpdns.org` — дашборд Traefik (basic auth)
+- `vmauth.depishev.dpdns.org` — UI/API VictoriaMetrics и VictoriaLogs (basic auth vmauth)
+
+OTLP-приём доступен только внутри кластера:
+`otel-collector.monitoring.svc.cluster.local:4317`.
+
+## Первичная установка
+
+На компьютере, откуда запускается Ansible, нужны `ansible`, `sops`, `age`
+и файл `.vault_pass` в корне репозитория.
+
+```sh
+cd deploy/ansible
+ansible-playbook playbook.yaml -i inventory.yaml -u root -v \
+  --vault-password-file=../../.vault_pass
+```
+
+Playbook настраивает сервер, устанавливает k3s, применяет манифест Flux из
+`deploy/k8s/clusters/prod/flux-system/gotk-components.yaml`, создаёт секрет
+`sops-age` в namespace `flux-system` и применяет `gotk-sync.yaml`. После этого
+Flux сам забирает репозиторий по HTTPS и приводит кластер к описанному
+состоянию.
+
+Проверка синхронизации:
+
+```sh
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+kubectl -n flux-system get gitrepositories,kustomizations
+kubectl get pods -A
+```
+
+## Секреты (SOPS + age)
+
+Секреты хранятся в репозитории зашифрованными в файлах `secret.sops.yaml`.
+Flux расшифровывает их в кластере секретом `sops-age`, который создаётся из
+переменной `flux_sops_age_private_key` в `group_vars/all.yml` (зашифрована
+Ansible Vault).
+
+Чтобы редактировать секреты локально, один раз достаньте age-ключ и сохраните
+его для `sops`:
+
+```sh
+# Достаём приватный ключ из Ansible Vault (в выводе будет только строка AGE-SECRET-KEY-1...)
+cd deploy/ansible
+ansible localhost -m debug \
+  -a "var=flux_sops_age_private_key" \
+  -e @group_vars/all.yml --vault-password-file=../../.vault_pass
+
+# Сохраните строку AGE-SECRET-KEY-1... в ~/.config/sops/age/keys.txt
+# и выставьте права 0600.
+```
+
+После этого любой секрет можно править командой:
+
+```sh
+sops deploy/k8s/apps/website/secret.sops.yaml
+```
+
+Публичный ключ для шифрования указан в `.sops.yaml`. В каждом Flux
+Kustomization включено поле `decryption`
+
+## Заметки
+
+- Pi-hole и Traefik занимают порты хоста 53/80/443 через `hostPort`, реплика
+  одна. Для обновлений у Traefik задано `maxSurge: 0`, у Pi-hole стратегия
+  `Recreate`, чтобы поды не блокировали друг другу порты.
+- Хранилище — стандартный провижинер k3s `local-path`. PVC привязаны к узлу.
+- node-exporter запущен как DaemonSet с `hostPID` и корнем хоста, смонтированным
+  только для чтения в `/host`.
+- `api.insecure` у Traefik включён только на внутреннем Service (порт 8080) для
+  виджета Homepage; наружу этот порт не публикуется.
+- Если на сервере работает firewalld, роль `k3s` открывает 53/80/443 и
+  добавляет сети подов и сервисов в trusted-зону. Порт 6443 наружу не открыт.
+- CoreDNS не должен использовать Pi-hole как upstream, иначе возможна петля
+  DNS. `systemd-resolved` на хосте отключается ролью `server`.
+- `FTLCONF_webserver_api_trustedProxies` в `apps/pihole/deployment.yaml` равен
+  pod-CIDR k3s (`10.42.0.0/16`).

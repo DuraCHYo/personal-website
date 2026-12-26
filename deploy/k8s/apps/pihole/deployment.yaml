@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pihole
+  namespace: pihole
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pihole
+  template:
+    metadata:
+      labels:
+        app: pihole
+    spec:
+      containers:
+        - name: pihole
+          image: pihole/pihole:2026.11.0
+          env:
+            - name: TZ
+              value: Europe/Moscow
+            - name: FTLCONF_database_maxDBdays
+              value: "2"
+            - name: FTLCONF_webserver_api_password
+              valueFrom:
+                secretKeyRef:
+                  name: pihole-secret
+                  key: password
+            - name: FTLCONF_dns_listeningMode
+              value: ALL
+            - name: FTLCONF_webserver_api_trustedProxies
+              value: "10.42.0.0/16"
+          ports:
+            - name: dns-tcp
+              containerPort: 53
+              hostPort: 53
+              protocol: TCP
+            - name: dns-udp
+              containerPort: 53
+              hostPort: 53
+              protocol: UDP
+            - name: web
+              containerPort: 80
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+                - SYS_TIME
+                - SYS_NICE
+          volumeMounts:
+            - name: data
+              mountPath: /etc/pihole
+          readinessProbe:
+            tcpSocket:
+              port: web
+          livenessProbe:
+            tcpSocket:
+              port: web
+            initialDelaySeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pihole-data

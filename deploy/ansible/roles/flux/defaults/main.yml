@@ -1,0 +1,3 @@
+flux_kubeconfig: "/etc/rancher/k3s/k3s.yaml"
+flux_components_file: "{{ playbook_dir }}/../k8s/clusters/prod/flux-system/gotk-components.yaml"
+flux_sync_file: "{{ playbook_dir }}/../k8s/clusters/prod/flux-system/gotk-sync.yaml"

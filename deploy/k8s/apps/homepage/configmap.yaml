@@ -1,0 +1,305 @@
+apiVersion: v1
+data:
+  bookmarks.yaml: |
+    ---
+    - Полезные ссылки:
+        - GitHub:
+            - abbr: GH
+              href: https://github.com/durachyo
+              description: Мои репозитории
+
+    - Документация:
+        - Homepage:
+            - abbr: HP
+              href: https://gethomepage.dev/
+              description: Документация Homepage
+
+        - Traefik:
+            - abbr: TR
+              href: https://doc.traefik.io/traefik/
+              description: Документация Traefik
+
+        - Kubernetes:
+            - abbr: K8S
+              href: https://kubernetes.io/docs/
+              description: Документация Kubernetes
+  custom.css: |
+    /* ==========================================================================
+       Custom Homepage theme
+       Accent: cyan/indigo, glass cards, gradient headings, subtle motion.
+       ========================================================================== */
+
+    :root {
+      --accent: 56, 189, 248; /* sky-400 */
+      --accent-2: 129, 140, 248; /* indigo-400 */
+      --accent-3: 34, 211, 238; /* cyan-400 */
+      --card-radius: 0.85rem;
+    }
+
+    /* Ambient glow behind the whole dashboard */
+    #page_wrapper {
+      min-height: 100vh;
+      background:
+        radial-gradient(1100px 560px at 8% -8%, rgba(var(--accent), 0.16), transparent 62%),
+        radial-gradient(900px 520px at 92% 2%, rgba(var(--accent-2), 0.14), transparent 58%),
+        radial-gradient(760px 420px at 50% 112%, rgba(var(--accent-3), 0.1), transparent 62%);
+    }
+
+    /* Header / information widgets */
+    #information-widgets {
+      backdrop-filter: blur(16px) saturate(130%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Group headings */
+    .service-group-name,
+    .bookmark-group-name {
+      background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--accent-2)));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent !important;
+      letter-spacing: 0.01em;
+    }
+
+    .service-group-icon,
+    .bookmark-group-icon {
+      filter: drop-shadow(0 0 9px rgba(var(--accent), 0.35));
+    }
+
+    /* Service cards */
+    .service-card {
+      border-radius: var(--card-radius) !important;
+      transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        background-color 0.18s ease;
+    }
+
+    .service-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(
+        135deg,
+        rgba(var(--accent), 0.55),
+        transparent 42%,
+        rgba(var(--accent-2), 0.45)
+      );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .service-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 20px 42px -22px rgba(var(--accent), 0.55);
+    }
+
+    .service-card:hover::before {
+      opacity: 1;
+    }
+
+    /* Icons */
+    .service-icon img,
+    .service-icon svg,
+    .bookmark-icon img,
+    .bookmark-icon svg {
+      border-radius: 0.55rem;
+      transition:
+        transform 0.18s ease,
+        filter 0.18s ease;
+    }
+
+    .service-card:hover .service-icon img,
+    .service-card:hover .service-icon svg {
+      transform: scale(1.08);
+      filter: drop-shadow(0 0 10px rgba(var(--accent), 0.45));
+    }
+
+    /* Make the service name a little crisper on hover */
+    .service-card:hover .service-name {
+      text-shadow: 0 0 18px rgba(var(--accent), 0.25);
+    }
+
+    /* Bookmark cards get the same lift, but quieter */
+    .bookmark > a {
+      border-radius: 0.7rem !important;
+      transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease;
+    }
+
+    .bookmark > a:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px -20px rgba(var(--accent-2), 0.6);
+    }
+
+    /* Group entrance animation */
+    .services-group,
+    .bookmark-group {
+      animation: hp-fade-up 0.4s ease both;
+    }
+
+    @keyframes hp-fade-up {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Slim, themed scrollbar */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(var(--accent), 0.25);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(var(--accent), 0.45);
+      background-clip: content-box;
+    }
+
+    /* Respect users who prefer less motion */
+    @media (prefers-reduced-motion: reduce) {
+      .service-card,
+      .bookmark > a,
+      .service-icon img,
+      .service-icon svg,
+      .services-group,
+      .bookmark-group {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+
+    /* Smaller screens: tone down the heavy shadows */
+    @media (max-width: 640px) {
+      .service-card:hover,
+      .bookmark > a:hover {
+        box-shadow: none;
+      }
+    }
+  services.yaml: |
+    ---
+    - Основное:
+        - Сайт:
+            icon: mdi-web
+            href: https://depishev.dpdns.org
+            description: Личный сайт и портфолио
+            siteMonitor: http://website.website.svc.cluster.local:8080
+
+        - Homepage:
+            icon: homepage.png
+            href: https://home.depishev.dpdns.org
+            description: Эта панель управления
+
+    - Инфраструктура:
+        - Pi-hole:
+            icon: pi-hole.png
+            href: https://pihole.depishev.dpdns.org
+            description: DNS и блокировка рекламы
+            widget:
+              type: pihole
+              url: http://pihole.pihole.svc.cluster.local
+              version: 6
+              key: "{% raw %}{{HOMEPAGE_VAR_PIHOLE_PASSWORD}}{% endraw %}"
+
+        - Traefik:
+            icon: traefik.png
+            href: https://traefik.depishev.dpdns.org
+            description: Reverse proxy и TLS
+            widget:
+              type: traefik
+              url: http://traefik.traefik.svc.cluster.local:8080
+  settings.yaml: |
+    title: depishev
+    description: Домашняя панель сервера
+    language: ru
+
+    theme: dark
+    color: slate
+    font: plexData
+
+    headerStyle: boxed
+    cardStyle: hairline
+    blockStyle: refined
+    statusStyle: dot
+
+    fullWidth: true
+    useEqualHeights: true
+    groupsInitiallyCollapsed: false
+    hideVersion: true
+    disableIndexing: true
+
+    target: _blank
+
+    layout:
+      Основное:
+        style: row
+        columns: 2
+        icon: mdi-home-analytics
+      Инфраструктура:
+        style: row
+        columns: 3
+        icon: mdi-server-network
+      Мониторинг:
+        style: row
+        columns: 2
+        icon: mdi-chart-box-outline
+      Полезные ссылки:
+        style: row
+        columns: 2
+        icon: mdi-link-variant
+      Документация:
+        style: row
+        columns: 3
+        icon: mdi-book-open-variant
+  widgets.yaml: |
+    - logo:
+        icon: mdi-server-network-outline
+
+    - datetime:
+        text_size: xl
+        locale: ru-RU
+        format:
+          dateStyle: long
+          timeStyle: short
+          hour12: false
+        timezone: Europe/Moscow
+
+    - openmeteo:
+        label: Москва
+        latitude: 55.7558
+        longitude: 37.6173
+        timezone: Europe/Moscow
+        units: metric
+
+    - search:
+        provider: duckduckgo
+        target: _blank
+kind: ConfigMap
+metadata:
+  name: homepage-config
+  namespace: homepage

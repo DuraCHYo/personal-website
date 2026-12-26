@@ -1,3 +1,8 @@
 ---
-- import_playbook: infrastructure.yaml
-- import_playbook: website.yaml
+- name: Configure the server and bootstrap Kubernetes
+  hosts: server
+  become: true
+  roles:
+    - role: server
+    - role: k3s
+    - role: flux

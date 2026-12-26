@@ -1,0 +1,115 @@
+---
+- name: Install k3s prerequisites
+  ansible.builtin.dnf:
+    name:
+      - curl
+      - tar
+      - iptables
+      - container-selinux
+    state: present
+
+- name: Ensure kernel modules are loaded on boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/k3s.conf
+    mode: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+- name: Load kernel modules
+  ansible.builtin.command:
+    cmd: "modprobe {{ item }}"
+  loop:
+    - overlay
+    - br_netfilter
+  changed_when: false
+
+- name: Configure Kubernetes sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-kubernetes.conf
+    sysctl_set: true
+    state: present
+    reload: true
+  loop:
+    - { name: net.ipv4.ip_forward, value: "1" }
+    - { name: net.bridge.bridge-nf-call-iptables, value: "1" }
+    - { name: net.bridge.bridge-nf-call-ip6tables, value: "1" }
+
+- name: Disable swap at runtime
+  ansible.builtin.command:
+    cmd: swapoff -a
+  when: ansible_swaptotal_mb | default(0) | int > 0
+  changed_when: true
+
+- name: Disable swap in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\sswap\s.*)$'
+    replace: '# \1'
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Configure firewalld
+  when: ansible_facts.services.get('firewalld.service', {}).get('state', '') == 'running'
+  block:
+    - name: Open public ports in firewalld
+      ansible.posix.firewalld:
+        port: "{{ item }}"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop:
+        - 80/tcp
+        - 443/tcp
+        - 53/tcp
+        - 53/udp
+
+    - name: Trust Kubernetes pod and service networks
+      ansible.posix.firewalld:
+        source: "{{ item }}"
+        zone: trusted
+        permanent: true
+        immediate: true
+        state: enabled
+      loop:
+        - 10.42.0.0/16
+        - 10.43.0.0/16
+
+- name: Download the k3s install script
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+
+- name: Install k3s
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+    creates: /usr/local/bin/k3s
+  environment:
+    INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
+    INSTALL_K3S_EXEC: "{{ k3s_install_exec }}"
+
+- name: Wait for the node to become Ready
+  ansible.builtin.command:
+    cmd: "/usr/local/bin/kubectl --kubeconfig {{ k3s_kubeconfig }} wait --for=condition=Ready node --all --timeout=120s"
+  register: k3s_node_ready
+  until: k3s_node_ready.rc == 0
+  retries: 10
+  delay: 6
+  changed_when: false
+
+- name: Ensure /root/.kube exists
+  ansible.builtin.file:
+    path: /root/.kube
+    state: directory
+    mode: "0700"
+
+- name: Point the root kubeconfig at k3s
+  ansible.builtin.file:
+    src: "{{ k3s_kubeconfig }}"
+    dest: /root/.kube/config
+    state: link
+    force: true

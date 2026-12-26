@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vmauth
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vmauth
+  template:
+    metadata:
+      labels:
+        app: vmauth
+    spec:
+      containers:
+        - name: vmauth
+          image: victoriametrics/vmauth:v1.146.0
+          args:
+            - --auth.config=/etc/auth.yml
+          ports:
+            - name: http
+              containerPort: 8427
+          volumeMounts:
+            - name: auth-config
+              mountPath: /etc/auth.yml
+              subPath: auth.yml
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: http
+          livenessProbe:
+            tcpSocket:
+              port: http
+      volumes:
+        - name: auth-config
+          secret:
+            secretName: vmauth-auth
+            items:
+              - key: auth.yml
+                path: auth.yml

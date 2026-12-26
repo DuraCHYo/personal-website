@@ -1,0 +1,3 @@
+k3s_channel: "stable"
+k3s_kubeconfig: "/etc/rancher/k3s/k3s.yaml"
+k3s_install_exec: "--disable traefik --disable servicelb --write-kubeconfig-mode 600"

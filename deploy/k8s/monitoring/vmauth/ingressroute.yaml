@@ -1,0 +1,33 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vmauth
+  namespace: monitoring
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`vmauth.depishev.dpdns.org`)
+      kind: Rule
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: vmauth
+          port: 8427
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: vmauth-secure
+  namespace: monitoring
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`vmauth.depishev.dpdns.org`)
+      kind: Rule
+      services:
+        - name: vmauth
+          port: 8427
+  tls:
+    secretName: vmauth-tls

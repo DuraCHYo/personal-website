@@ -1,8 +1,0 @@
----
-- name: Configure the server infrastructure
-  hosts: server
-  become: true
-  roles:
-    - role: server
-    - role: infrastructure
-      when: app_deploy_docker_compose | default(true) | bool

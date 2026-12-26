@@ -49,19 +49,29 @@ jobs:
     needs: release
     runs-on: ubuntu-26.04
     steps:
-      - name: Trigger the redeploy webhook
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: master
+
+      - name: Update the website image tag
         env:
-          WEBHOOK_SECRET: ${{ secrets.REDEPLOY_WEBHOOK_SECRET }}
-          WEBHOOK_URL: https://webhook.${{ vars.SERVER_ROOT_DOMAIN || 'depishev.dpdns.org' }}/hooks/redeploy-webhook
+          IMAGE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          sed -i -E "s/^([[:space:]]*)newTag:.*/\1newTag: ${IMAGE_TAG}/" deploy/k8s/apps/website/kustomization.yaml
+          grep -A2 'name: ghcr.io/durachyo/personal-website' deploy/k8s/apps/website/kustomization.yaml
 
-          payload='{}'
-          signature=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')
-
-          curl -fsS -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Hub-Signature-256: sha256=$signature" \
-            --data "$payload" \
-            "$WEBHOOK_URL"
+      - name: Commit and push the image tag
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Website image tag is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/k8s/apps/website/kustomization.yaml
+          git commit -m "Deploy website ${{ github.ref_name }}"
+          git push
 

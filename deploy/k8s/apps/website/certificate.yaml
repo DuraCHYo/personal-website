@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: website
+  namespace: website
+spec:
+  secretName: website-tls
+  dnsNames:
+    - depishev.dpdns.org
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt

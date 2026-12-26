@@ -1,0 +1,4 @@
+creation_rules:
+  - path_regex: deploy/k8s/.*/secret\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age17gwaa2yhqf2zswz9fk4rrxurewe3qmtvnv3yjwxaa8nx8m5n7ssqllx85k

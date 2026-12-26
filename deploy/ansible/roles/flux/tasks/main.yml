@@ -1,0 +1,84 @@
+---
+- name: Copy the Flux install manifest to the server
+  ansible.builtin.copy:
+    src: "{{ flux_components_file }}"
+    dest: /tmp/flux-components.yaml
+    mode: "0600"
+
+- name: Install Flux controllers
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/kubectl
+      - --kubeconfig
+      - "{{ flux_kubeconfig }}"
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - /tmp/flux-components.yaml
+
+- name: Wait for Flux controllers to become available
+  ansible.builtin.command:
+    cmd: >-
+      /usr/local/bin/kubectl --kubeconfig {{ flux_kubeconfig }} -n flux-system
+      wait --for=condition=available deployment --all --timeout=300s
+  changed_when: false
+
+- name: Render the SOPS age key secret
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/kubectl
+      - --kubeconfig
+      - "{{ flux_kubeconfig }}"
+      - -n
+      - flux-system
+      - create
+      - secret
+      - generic
+      - sops-age
+      - "--from-literal=age.agekey={{ flux_sops_age_private_key }}"
+      - --dry-run=client
+      - -o
+      - yaml
+  register: flux_sops_secret
+  changed_when: false
+  no_log: true
+
+- name: Apply the SOPS age key secret
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/kubectl
+      - --kubeconfig
+      - "{{ flux_kubeconfig }}"
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - "-"
+    stdin: "{{ flux_sops_secret.stdout }}"
+  no_log: true
+
+- name: Copy the Flux sync manifest to the server
+  ansible.builtin.copy:
+    src: "{{ flux_sync_file }}"
+    dest: /tmp/flux-sync.yaml
+    mode: "0600"
+
+- name: Configure Flux to reconcile the Git repository
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/kubectl
+      - --kubeconfig
+      - "{{ flux_kubeconfig }}"
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - /tmp/flux-sync.yaml
+
+- name: Wait for the root Flux Kustomization to become Ready
+  ansible.builtin.command:
+    cmd: >-
+      /usr/local/bin/kubectl --kubeconfig {{ flux_kubeconfig }} -n flux-system
+      wait --for=condition=Ready kustomization/flux-system --timeout=300s
+  changed_when: false
