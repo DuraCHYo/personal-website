@@ -38,8 +38,6 @@ spec:
         type: ClusterIP
     api:
       dashboard: true
-      # Used by the Homepage Traefik widget over the in-cluster Service only.
-      insecure: true
     providers:
       kubernetesCRD:
         enabled: true
@@ -47,9 +45,6 @@ spec:
       kubernetesIngress:
         enabled: true
     ports:
-      traefik:
-        expose:
-          default: true
       web:
         hostPort: 80
         expose:

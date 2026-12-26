@@ -26,7 +26,7 @@ deploy/
     infrastructure-config/    # ClusterIssuer, маршрут и сертификат дашборда Traefik
     monitoring/               # victoriametrics, victorialogs, vmauth,
                               # otel-collector, node-exporter
-    apps/                     # pihole, homepage, website
+    apps/                     # pihole, website
 ```
 
 ## Namespace-ы
@@ -38,7 +38,6 @@ deploy/
 | `traefik` | Ingress-контроллер Traefik и дашборд |
 | `monitoring` | VictoriaMetrics, VictoriaLogs, vmauth, OTel Collector, node-exporter |
 | `pihole` | Pi-hole (hostPort 53 tcp/udp, PVC `/etc/pihole`) |
-| `homepage` | Панель Homepage |
 | `website` | Личный сайт |
 
 ## Публичные адреса
@@ -46,7 +45,6 @@ deploy/
 Сертификаты выпускает cert-manager (Let's Encrypt, HTTP-01 через Traefik).
 
 - `depishev.dpdns.org` — сайт
-- `home.depishev.dpdns.org` — Homepage
 - `pihole.depishev.dpdns.org` — Pi-hole (`/` перенаправляется на `/admin/`)
 - `traefik.depishev.dpdns.org` — дашборд Traefik (basic auth)
 - `vmauth.depishev.dpdns.org` — UI/API VictoriaMetrics и VictoriaLogs (basic auth vmauth)
@@ -117,8 +115,6 @@ Kustomization включено поле `decryption`
 - Хранилище — стандартный провижинер k3s `local-path`. PVC привязаны к узлу.
 - node-exporter запущен как DaemonSet с `hostPID` и корнем хоста, смонтированным
   только для чтения в `/host`.
-- `api.insecure` у Traefik включён только на внутреннем Service (порт 8080) для
-  виджета Homepage; наружу этот порт не публикуется.
 - Роль `k3s` устанавливает и включает firewalld с зоной `public` по умолчанию.
   Наружу открыты только 22/tcp, 80/tcp, 443/tcp, 53/tcp и 53/udp (и
   51820/udp при включённом WireGuard). Сети подов и сервисов добавлены в
