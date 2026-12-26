@@ -24,6 +24,8 @@ spec:
     remediation:
       retries: 3
   values:
+    crds:
+      enabled: true
     global:
       leaderElection:
         namespace: cert-manager
