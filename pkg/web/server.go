@@ -12,6 +12,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/durachyo/personal-website/internal/cache"
+	"github.com/durachyo/personal-website/pkg/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -23,7 +25,7 @@ var templatesFS embed.FS
 
 var tmpl = template.Must(template.ParseFS(templatesFS, "templates/index.html"))
 
-func index(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool) {
+func index(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, skillsCache *cache.Client) {
 	var lang string
 	switch r.URL.Path {
 	case "/":
@@ -38,7 +40,7 @@ func index(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 
-	data, err := newIndexView(lang, pool, ctx)
+	data, err := newIndexView(ctx, lang, pool, skillsCache)
 	if err != nil {
 		slog.Error("Failed to build index view", "error", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -67,16 +69,32 @@ func Run(ctx context.Context) error {
 	if err := pool.Ping(dbCtx); err != nil {
 		slog.Error("Database is unreachable", "error", err)
 	}
-	gooseCtx, gooseCancel := context.WithTimeout(ctx, 60*time.Second)
-	defer gooseCancel()
-	if err := runMigrations(gooseCtx, pool); err != nil {
-		slog.Error("Failed to run migrations", "error", err)
+	if os.Getenv("DEV_ENV") != "True" {
+		gooseCtx, gooseCancel := context.WithTimeout(ctx, 60*time.Second)
+		defer gooseCancel()
+		if err := runMigrations(gooseCtx, pool); err != nil {
+			slog.Error("Failed to run migrations", "error", err)
+		}
 	}
+	valkeyCfg := config.NewValkeyConfigFromEnv()
+	skillsCache := cache.NewClient(valkeyCfg.Addr, valkeyCfg.Username, valkeyCfg.Password, valkeyCfg.DBNumber)
+	defer func() {
+		if skillsCache != nil {
+			if err := skillsCache.Close(); err != nil {
+				slog.Warn("Failed to close cache client", "error", err)
+			}
+		}
+	}()
+	pingCtx, pingCancel := context.WithTimeout(ctx, 2*time.Second)
+	if err := skillsCache.Ping(pingCtx); err != nil {
+		slog.Warn("Cache is unreachable, using postgres fallback until it recovers", "error", err)
+	}
+	pingCancel()
 
 	mux := http.NewServeMux()
 	mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(assets))))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		index(w, r, pool)
+		index(w, r, pool, skillsCache)
 	})
 
 	srv := &http.Server{

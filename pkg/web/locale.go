@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"html/template"
 	"log/slog"
+	"time"
 
+	"github.com/durachyo/personal-website/internal/cache"
 	"github.com/durachyo/personal-website/pkg/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -15,7 +17,11 @@ const (
 	langEN = "en"
 )
 
-const siteURL = "https://depishev.dpdns.org"
+const (
+	siteURL              = "https://depishev.dpdns.org"
+	skillsCacheTTL       = 5 * time.Minute
+	skillsCacheOpTimeout = 500 * time.Millisecond
+)
 
 var defaultSkills = []string{
 	"Go",
@@ -30,37 +36,14 @@ var defaultSkills = []string{
 	"Istio",
 	"REST API",
 	"Git",
+	"GitOps",
+	"Observability",
+	"VictoriaMetrics · Logs · Traces",
+	"ELK/OpenSearch",
 }
 
-type pageLabels struct {
-	Status         string
-	ConsoleStatus  string
-	ContactButton  string
-	Skills         string
-	Education      string
-	Contacts       string
-	EducationLabel string
-	FooterMadeWith string
-}
-
-type pageData struct {
-	config.UserInfo
-	Lang        string
-	Labels      pageLabels
-	Graduated   string
-	SwitchLang  string
-	SwitchLabel string
-	SwitchAria  string
-	SiteURL     string
-}
-
-type indexView struct {
-	pageData
-	I18n template.JS
-}
-
-func newIndexView(lang string, pool *pgxpool.Pool, ctx context.Context) (indexView, error) {
-	skills, err := loadSkills(ctx, pool)
+func newIndexView(ctx context.Context, lang string, pool *pgxpool.Pool, skillsCache *cache.Client) (indexView, error) {
+	skills, err := loadSkills(ctx, pool, skillsCache)
 	if err != nil {
 		slog.Error("Failed to load skills from database, using fallback", "error", err)
 		skills = defaultSkills
@@ -79,7 +62,35 @@ func newIndexView(lang string, pool *pgxpool.Pool, ctx context.Context) (indexVi
 	}, nil
 }
 
-func loadSkills(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
+func loadSkills(ctx context.Context, pool *pgxpool.Pool, skillsCache *cache.Client) ([]string, error) {
+	if skillsCache != nil {
+		cacheCtx, cancel := context.WithTimeout(ctx, skillsCacheOpTimeout)
+		skills, err := skillsCache.GetSkills(cacheCtx)
+		cancel()
+		if err != nil {
+			slog.Warn("Failed to read skills from cache, using postgres", "error", err)
+		} else if len(skills) > 0 {
+			return skills, nil
+		}
+	}
+
+	skills, err := querySkills(ctx, pool)
+	if err != nil {
+		return nil, err
+	}
+
+	if skillsCache != nil {
+		cacheCtx, cancel := context.WithTimeout(ctx, skillsCacheOpTimeout)
+		err := skillsCache.SetSkills(cacheCtx, skills, skillsCacheTTL)
+		cancel()
+		if err != nil {
+			slog.Warn("Failed to cache skills", "error", err)
+		}
+	}
+	return skills, nil
+}
+
+func querySkills(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	rows, err := pool.Query(ctx, "SELECT name FROM skills ORDER BY id")
 	if err != nil {
 		return nil, err
@@ -103,19 +114,17 @@ func loadSkills(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 func pageFor(lang string, skills []string) pageData {
 	if lang == langEN {
 		return pageData{
-			UserInfo: config.UserInfo{
-				Name:        "Danila Epishev",
-				Role:        "DevOps · Go · Python · Backend Developer",
-				Description: "I build clean, fast services in Go, automate infrastructure, and ship everything to Kubernetes and Docker. I love simple solutions that work without surprises.",
-				Email:       "dk3315@ya.ru",
-				Telegram:    "depishev",
-				GitHub:      "https://github.com/durachyo",
-				Skills:      skills,
-				Personal: config.PersonalInfo{
-					University:   "RTU MIREA — Russian Technological University",
-					GraduateYear: 2023,
-					Location:     "Moscow, Russia",
-				},
+			Name:        "Danila Epishev",
+			Role:        "DevOps · Go · Python · Backend Developer",
+			Description: "I build clean, fast services in Go, automate infrastructure, and ship everything to Kubernetes and Docker. I love simple solutions that work without surprises.",
+			Email:       "dk3315@ya.ru",
+			Telegram:    "depishev",
+			GitHub:      "https://github.com/durachyo",
+			Skills:      skills,
+			Personal: config.PersonalInfo{
+				University:   "RTU MIREA — Russian Technological University",
+				GraduateYear: 2023,
+				Location:     "Moscow, Russia",
 			},
 			Lang:      langEN,
 			Graduated: "Class of 2023",
@@ -137,19 +146,17 @@ func pageFor(lang string, skills []string) pageData {
 	}
 
 	return pageData{
-		UserInfo: config.UserInfo{
-			Name:        "Danila Epishev",
-			Role:        "DevOps · Go · Python · Backend-разработчик",
-			Description: "Собираю аккуратные и быстрые сервисы на Go, автоматизирую инфраструктуру и разворачиваю всё в Kubernetes и Docker. Люблю простые решения, которые работают без сюрпризов.",
-			Email:       "dk3315@ya.ru",
-			Telegram:    "depishev",
-			GitHub:      "https://github.com/durachyo",
-			Skills:      skills,
-			Personal: config.PersonalInfo{
-				University:   "РТУ МИРЭА – Российский технологический университет",
-				GraduateYear: 2023,
-				Location:     "Москва, Россия",
-			},
+		Name:        "Danila Epishev",
+		Role:        "DevOps · Go · Python · Backend-разработчик",
+		Description: "Собираю аккуратные и быстрые сервисы на Go, автоматизирую инфраструктуру и разворачиваю всё в Kubernetes и Docker. Люблю простые решения, которые работают без сюрпризов.",
+		Email:       "dk3315@ya.ru",
+		Telegram:    "depishev",
+		GitHub:      "https://github.com/durachyo",
+		Skills:      skills,
+		Personal: config.PersonalInfo{
+			University:   "РТУ МИРЭА – Российский технологический университет",
+			GraduateYear: 2023,
+			Location:     "Москва, Россия",
 		},
 		Lang:      langRU,
 		Graduated: "2023 год выпуска",
