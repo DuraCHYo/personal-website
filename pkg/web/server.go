@@ -87,11 +87,7 @@ func Run(ctx context.Context) error {
 	}()
 	pingCtx, pingCancel := context.WithTimeout(ctx, 2*time.Second)
 	if err := skillsCache.Ping(pingCtx); err != nil {
-		slog.Warn("Cache is unreachable, disabling cache requests", "error", err)
-		if err := skillsCache.Close(); err != nil {
-			slog.Warn("Failed to close cache client", "error", err)
-		}
-		skillsCache = nil
+		slog.Warn("Cache is unreachable, using postgres fallback until it recovers", "error", err)
 	}
 	pingCancel()
 

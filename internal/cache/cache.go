@@ -11,7 +11,10 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const skillsKey = "skills:list"
+const (
+	skillsKey        = "skills:list"
+	operationTimeout = 500 * time.Millisecond
+)
 
 type Client struct {
 	rdb *redis.Client
@@ -19,10 +22,14 @@ type Client struct {
 
 func NewClient(addr, username, password string, db int) *Client {
 	rdb := redis.NewClient(&redis.Options{
-		Addr:     addr,
-		Username: username,
-		Password: password,
-		DB:       db,
+		Addr:                  addr,
+		Username:              username,
+		Password:              password,
+		DB:                    db,
+		ContextTimeoutEnabled: true,
+		DialTimeout:           operationTimeout,
+		ReadTimeout:           operationTimeout,
+		WriteTimeout:          operationTimeout,
 	})
 	if err := errors.Join(redisotel.InstrumentTracing(rdb), redisotel.InstrumentMetrics(rdb)); err != nil {
 		slog.Warn("Failed to instrument redis client", "error", err)

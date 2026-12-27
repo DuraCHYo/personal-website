@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log/slog"
 	"os"
 	"strconv"
 )
@@ -21,8 +22,13 @@ func NewValkeyConfigFromEnv() ValkeyConfig {
 	}
 	cfg.Username = os.Getenv("VALKEY_USERNAME")
 	cfg.Password = os.Getenv("VALKEY_PASSWORD")
-	if db, err := strconv.Atoi(os.Getenv("VALKEY_DB")); err == nil {
-		cfg.DBNumber = db
+	if rawDB := os.Getenv("VALKEY_DB"); rawDB != "" {
+		db, err := strconv.Atoi(rawDB)
+		if err != nil {
+			slog.Warn("Invalid VALKEY_DB, using default database", "value", rawDB, "error", err)
+		} else {
+			cfg.DBNumber = db
+		}
 	}
 	return cfg
 }

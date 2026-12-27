@@ -18,8 +18,9 @@ const (
 )
 
 const (
-	siteURL        = "https://depishev.dpdns.org"
-	skillsCacheTTL = 5 * time.Minute
+	siteURL              = "https://depishev.dpdns.org"
+	skillsCacheTTL       = 5 * time.Minute
+	skillsCacheOpTimeout = 500 * time.Millisecond
 )
 
 var defaultSkills = []string{
@@ -63,7 +64,9 @@ func newIndexView(ctx context.Context, lang string, pool *pgxpool.Pool, skillsCa
 
 func loadSkills(ctx context.Context, pool *pgxpool.Pool, skillsCache *cache.Client) ([]string, error) {
 	if skillsCache != nil {
-		skills, err := skillsCache.GetSkills(ctx)
+		cacheCtx, cancel := context.WithTimeout(ctx, skillsCacheOpTimeout)
+		skills, err := skillsCache.GetSkills(cacheCtx)
+		cancel()
 		if err != nil {
 			slog.Warn("Failed to read skills from cache, using postgres", "error", err)
 		} else if len(skills) > 0 {
@@ -77,7 +80,10 @@ func loadSkills(ctx context.Context, pool *pgxpool.Pool, skillsCache *cache.Clie
 	}
 
 	if skillsCache != nil {
-		if err := skillsCache.SetSkills(ctx, skills, skillsCacheTTL); err != nil {
+		cacheCtx, cancel := context.WithTimeout(ctx, skillsCacheOpTimeout)
+		err := skillsCache.SetSkills(cacheCtx, skills, skillsCacheTTL)
+		cancel()
+		if err != nil {
 			slog.Warn("Failed to cache skills", "error", err)
 		}
 	}
