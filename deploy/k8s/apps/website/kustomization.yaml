@@ -10,4 +10,4 @@ resources:
   - secret.sops.yaml
 images:
   - name: ghcr.io/durachyo/personal-website
-    newTag: latest
+    newTag: v2.2.0
