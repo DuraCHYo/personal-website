@@ -1,3 +1,10 @@
 k3s_channel: "stable"
 k3s_kubeconfig: "/etc/rancher/k3s/k3s.yaml"
-k3s_install_exec: "--disable traefik --disable servicelb --write-kubeconfig-mode 600"
+
+kiri_cri_socket: "/run/kiri/cri.sock"
+k3s_container_runtime_endpoint: "unix://{{ kiri_cri_socket }}"
+k3s_install_exec: >-
+  --disable traefik
+  --disable servicelb
+  --write-kubeconfig-mode 600
+  --container-runtime-endpoint={{ k3s_container_runtime_endpoint }}

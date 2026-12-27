@@ -9,6 +9,28 @@
       - firewalld
     state: present
 
+- name: Install Kiri Lite
+  ansible.builtin.shell:
+    cmd: curl -fsSL https://runkiri.com/install.sh | KIRI_LITE=1 bash
+    creates: /usr/bin/kiri
+    executable: /bin/bash
+
+- name: Ensure the Kiri service is enabled and running
+  ansible.builtin.systemd_service:
+    name: kiri
+    enabled: true
+    state: started
+
+- name: Enable the Kiri Kubernetes node
+  ansible.builtin.command:
+    cmd: kiri node enable --yes
+  changed_when: false
+
+- name: Wait for the Kiri CRI socket
+  ansible.builtin.wait_for:
+    path: "{{ kiri_cri_socket }}"
+    timeout: 60
+
 - name: Ensure kernel modules are loaded on boot
   ansible.builtin.copy:
     dest: /etc/modules-load.d/k3s.conf
@@ -120,10 +142,11 @@
     dest: /tmp/k3s-install.sh
     mode: "0755"
 
-- name: Install k3s
+- name: Install or reconfigure k3s
   ansible.builtin.command:
     cmd: /tmp/k3s-install.sh
-    creates: /usr/local/bin/k3s
+  register: k3s_install
+  changed_when: "'No change detected' not in k3s_install.stdout"
   environment:
     INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
     INSTALL_K3S_EXEC: "{{ k3s_install_exec }}"

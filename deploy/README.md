@@ -113,6 +113,9 @@ Kustomization включено поле `decryption`
   одна. Для обновлений у Traefik задано `maxSurge: 0`, у Pi-hole стратегия
   `Recreate`, чтобы поды не блокировали друг другу порты.
 - Хранилище — стандартный провижинер k3s `local-path`. PVC привязаны к узлу.
+- Контейнерный рантайм — Kiri Lite (`/run/kiri/cri.sock`), роль `k3s` ставит
+  его, включает `kiri node enable --yes` и запускает k3s с
+  `--container-runtime-endpoint=unix:///run/kiri/cri.sock`.
 - node-exporter запущен как DaemonSet с `hostPID` и корнем хоста, смонтированным
   только для чтения в `/host`.
 - Роль `k3s` устанавливает и включает firewalld с зоной `public` по умолчанию.
