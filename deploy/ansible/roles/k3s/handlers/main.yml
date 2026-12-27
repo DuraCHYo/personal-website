@@ -1,0 +1,5 @@
+---
+- name: Restart Kiri
+  ansible.builtin.systemd_service:
+    name: kiri
+    state: restarted

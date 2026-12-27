@@ -26,6 +26,33 @@
     cmd: kiri node enable --yes
   changed_when: false
 
+- name: Ensure the Kiri configuration directory exists
+  ansible.builtin.file:
+    path: /etc/kiri
+    state: directory
+    mode: "0755"
+
+- name: Configure the Kiri CNI network directory
+  ansible.builtin.lineinfile:
+    path: /etc/kiri/cri.toml
+    regexp: '^cni_conf_dir\s*='
+    line: 'cni_conf_dir = "/var/lib/rancher/k3s/agent/etc/cni/net.d"'
+    create: true
+    mode: "0644"
+  notify: Restart Kiri
+
+- name: Configure the Kiri CNI plugin directories
+  ansible.builtin.lineinfile:
+    path: /etc/kiri/cri.toml
+    regexp: '^cni_bin_dirs\s*='
+    line: 'cni_bin_dirs = "/var/lib/rancher/k3s/data/current/bin:/opt/cni/bin"'
+    create: true
+    mode: "0644"
+  notify: Restart Kiri
+
+- name: Apply the Kiri configuration
+  ansible.builtin.meta: flush_handlers
+
 - name: Wait for the Kiri CRI socket
   ansible.builtin.wait_for:
     path: "{{ kiri_cri_socket }}"
