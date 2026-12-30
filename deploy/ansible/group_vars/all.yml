@@ -12,5 +12,6 @@ flux_sops_age_private_key: !vault |
   32626136326435323433
 
 k3s_cluster_node_cidrs:
+  - 45.15.127.52/32
   - 185.121.13.246/32
   - 186.246.34.25/32
