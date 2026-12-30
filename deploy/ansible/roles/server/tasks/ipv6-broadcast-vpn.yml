@@ -1,6 +1,6 @@
 ---
 - name: Install wireguard-tools
-  ansible.builtin.dnf:
+  ansible.builtin.package:
     name: wireguard-tools
     state: present
 

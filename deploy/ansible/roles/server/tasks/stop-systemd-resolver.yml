@@ -1,6 +1,41 @@
 ---
+- name: Collect service facts
+  ansible.builtin.service_facts:
+
+- name: Check /etc/resolv.conf
+  ansible.builtin.stat:
+    path: /etc/resolv.conf
+  register: server_resolv_conf
+
+- name: Check the upstream systemd-resolved resolv.conf
+  ansible.builtin.stat:
+    path: /run/systemd/resolve/resolv.conf
+  register: server_resolved_upstream_resolv_conf
+
+- name: Remove the systemd-resolved stub resolv.conf symlink
+  ansible.builtin.file:
+    path: /etc/resolv.conf
+    state: absent
+  when:
+    - server_resolv_conf.stat.islnk | default(false)
+    - server_resolved_upstream_resolv_conf.stat.exists
+    - "'systemd-resolved.service' in ansible_facts.services"
+
+- name: Use static upstream DNS in /etc/resolv.conf
+  ansible.builtin.copy:
+    src: /run/systemd/resolve/resolv.conf
+    dest: /etc/resolv.conf
+    remote_src: true
+    force: true
+    mode: "0644"
+  when:
+    - server_resolv_conf.stat.islnk | default(false)
+    - server_resolved_upstream_resolv_conf.stat.exists
+    - "'systemd-resolved.service' in ansible_facts.services"
+
 - name: Stop and disable systemd-resolved
   ansible.builtin.systemd_service:
     name: systemd-resolved
     state: stopped
     enabled: false
+  when: "'systemd-resolved.service' in ansible_facts.services"

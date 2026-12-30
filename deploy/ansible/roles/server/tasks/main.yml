@@ -18,6 +18,19 @@
   ansible.builtin.include_tasks: stop-systemd-resolver.yml
   when: server_disable_systemd_resolver | default(false) | bool
 
+- name: Collect service facts before checking systemd-resolved
+  ansible.builtin.service_facts:
+  when: not (server_disable_systemd_resolver | default(false) | bool)
+
+- name: Ensure systemd-resolved is enabled and running
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: started
+    enabled: true
+  when:
+    - not (server_disable_systemd_resolver | default(false) | bool)
+    - "'systemd-resolved.service' in ansible_facts.get('services', {})"
+
 - name: Configure the IPv6 WireGuard tunnel
   ansible.builtin.include_tasks: ipv6-broadcast-vpn.yml
   when: server_install_ipv6_broadcast_vpn | default(true) | bool

@@ -3,3 +3,7 @@ all:
     server:
       hosts:
         depishev.dpdns.org: {}
+    agent:
+      hosts:
+        186.246.34.25: {}
+        185.121.13.246: {}

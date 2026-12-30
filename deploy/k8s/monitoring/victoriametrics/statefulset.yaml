@@ -14,6 +14,7 @@ spec:
       labels:
         app: victoriametrics
     spec:
+      serviceAccountName: victoriametrics
       containers:
         - name: victoriametrics
           image: victoriametrics/victoria-metrics:v1.146.0

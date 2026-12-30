@@ -1,6 +1,8 @@
 server_install_ipv6_broadcast_vpn: false
 server_disable_systemd_resolver: true
 
+ssh_service_name: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
+
 wg_server_address: "2a0b:4140:6099:1::1/64"
 
 wg_listen_port: 51820

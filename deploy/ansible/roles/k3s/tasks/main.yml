@@ -1,12 +1,13 @@
 ---
+- name: Validate the k3s role
+  ansible.builtin.assert:
+    that:
+      - k3s_role in ['server', 'agent']
+    fail_msg: "k3s_role must be either 'server' or 'agent'"
+
 - name: Install k3s prerequisites
-  ansible.builtin.dnf:
-    name:
-      - curl
-      - tar
-      - iptables
-      - container-selinux
-      - firewalld
+  ansible.builtin.package:
+    name: "{{ k3s_prerequisites[ansible_facts['os_family']] | default(k3s_prerequisites['default']) }}"
     state: present
 
 - name: Install Kiri Lite
@@ -21,10 +22,16 @@
     enabled: true
     state: started
 
+- name: Check whether the Kiri node mode is already enabled
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kiri.service.d/node.conf
+  register: kiri_node_mode
+
 - name: Enable the Kiri Kubernetes node
   ansible.builtin.command:
     cmd: kiri node enable --yes
-  changed_when: false
+  when: not kiri_node_mode.stat.exists
+  changed_when: true
 
 - name: Ensure the Kiri configuration directory exists
   ansible.builtin.file:
@@ -144,6 +151,15 @@
     - 10.42.0.0/16
     - 10.43.0.0/16
 
+- name: Trust Kubernetes cluster nodes
+  ansible.posix.firewalld:
+    source: "{{ item }}"
+    zone: trusted
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ k3s_cluster_node_cidrs }}"
+
 - name: Drop external access to cluster-internal ports
   ansible.posix.firewalld:
     rich_rule: 'rule family="{{ item.family }}" port port="{{ item.port }}" protocol="{{ item.protocol }}" drop'
@@ -169,16 +185,49 @@
     dest: /tmp/k3s-install.sh
     mode: "0755"
 
-- name: Install or reconfigure k3s
+- name: Read the k3s cluster token from the server
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  register: k3s_server_token_raw
+  delegate_to: "{{ k3s_server_host }}"
+  become: true
+  when:
+    - k3s_role == 'agent'
+    - k3s_cluster_token is not defined
+  no_log: true
+
+- name: Resolve the k3s cluster token
+  ansible.builtin.set_fact:
+    k3s_cluster_token: "{{ k3s_server_token_raw.content | b64decode | trim }}"
+  when:
+    - k3s_role == 'agent'
+    - k3s_cluster_token is not defined
+  no_log: true
+
+- name: Install or reconfigure the k3s server
   ansible.builtin.command:
     cmd: /tmp/k3s-install.sh
-  register: k3s_install
-  changed_when: "'No change detected' not in k3s_install.stdout"
+  register: k3s_server_install
+  changed_when: "'No change detected' not in k3s_server_install.stdout"
   environment:
     INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
-    INSTALL_K3S_EXEC: "{{ k3s_install_exec }}"
+    INSTALL_K3S_EXEC: "{{ k3s_server_install_exec }}"
+  when: k3s_role == 'server'
 
-- name: Wait for the node to become Ready
+- name: Install or reconfigure the k3s agent
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  register: k3s_agent_install
+  changed_when: "'No change detected' not in k3s_agent_install.stdout"
+  environment:
+    INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
+    INSTALL_K3S_EXEC: "{{ k3s_agent_install_exec }}"
+    K3S_URL: "{{ k3s_api_url }}"
+    K3S_TOKEN: "{{ k3s_cluster_token }}"
+  when: k3s_role == 'agent'
+  no_log: true
+
+- name: Wait for the server nodes to become Ready
   ansible.builtin.command:
     cmd: "/usr/local/bin/kubectl --kubeconfig {{ k3s_kubeconfig }} wait --for=condition=Ready node --all --timeout=120s"
   register: k3s_node_ready
@@ -186,12 +235,24 @@
   retries: 10
   delay: 6
   changed_when: false
+  when: k3s_role == 'server'
+
+- name: Wait for the k3s-agent service to become active
+  ansible.builtin.command:
+    cmd: systemctl is-active k3s-agent
+  register: k3s_agent_active
+  until: k3s_agent_active.rc == 0
+  retries: 10
+  delay: 6
+  changed_when: false
+  when: k3s_role == 'agent'
 
 - name: Ensure /root/.kube exists
   ansible.builtin.file:
     path: /root/.kube
     state: directory
     mode: "0700"
+  when: k3s_role == 'server'
 
 - name: Point the root kubeconfig at k3s
   ansible.builtin.file:
@@ -199,3 +260,4 @@
     dest: /root/.kube/config
     state: link
     force: true
+  when: k3s_role == 'server'

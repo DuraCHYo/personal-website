@@ -6,3 +6,13 @@
     - role: server
     - role: k3s
     - role: flux
+
+- name: Configure additional k3s nodes
+  hosts: agent
+  become: true
+  vars:
+    k3s_role: agent
+    server_disable_systemd_resolver: false
+  roles:
+    - role: server
+    - role: k3s

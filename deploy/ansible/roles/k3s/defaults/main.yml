@@ -1,10 +1,44 @@
 k3s_channel: "stable"
 k3s_kubeconfig: "/etc/rancher/k3s/k3s.yaml"
 
+k3s_prerequisites:
+  RedHat:
+    - curl
+    - tar
+    - iptables
+    - container-selinux
+    - firewalld
+  Debian:
+    - curl
+    - tar
+    - iptables
+    - ca-certificates
+    - firewalld
+    - python3-firewall
+  default:
+    - curl
+    - tar
+    - iptables
+    - firewalld
+
+k3s_role: server
+
+# Узел server, с которого agent-ноды берут токен и адрес API.
+k3s_server_host: "{{ groups['server'][0] }}"
+k3s_api_url: "https://{{ hostvars[k3s_server_host]['ansible_host'] | default(k3s_server_host) }}:6443"
+
+# Адреса/CIDR всех узлов кластера (server и agent). Нужны, чтобы firewalld
+# открывал 6443, 10250, 8472 и 2379/2380 только для узлов кластера.
+k3s_cluster_node_cidrs: []
+
 kiri_cri_socket: "/run/kiri/cri.sock"
 k3s_container_runtime_endpoint: "unix://{{ kiri_cri_socket }}"
-k3s_install_exec: >-
+k3s_server_install_exec: >-
+  server
   --disable traefik
   --disable servicelb
   --write-kubeconfig-mode 600
+  --container-runtime-endpoint={{ k3s_container_runtime_endpoint }}
+k3s_agent_install_exec: >-
+  agent
   --container-runtime-endpoint={{ k3s_container_runtime_endpoint }}
